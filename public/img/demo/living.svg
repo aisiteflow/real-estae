@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs>
+    <linearGradient id="lwall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FAF7F2"/><stop offset="1" stop-color="#EAE4D8"/></linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF7D6" stop-opacity=".65"/><stop offset="1" stop-color="#FFF7D6" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="800" height="430" fill="url(#lwall)"/>
+  <rect y="430" width="800" height="170" fill="#C9A274"/>
+  <!-- large bright windows -->
+  <rect x="130" y="70" width="230" height="250" fill="#BDE0F7" stroke="#FFFFFF" stroke-width="10"/>
+  <rect x="380" y="70" width="230" height="250" fill="#BDE0F7" stroke="#FFFFFF" stroke-width="10"/>
+  <circle cx="240" cy="180" r="55" fill="#6AA84F" opacity=".55"/>
+  <circle cx="510" cy="195" r="70" fill="#5B9943" opacity=".55"/>
+  <!-- sunbeam across floor -->
+  <polygon points="130,320 610,320 750,580 40,580" fill="url(#sun)"/>
+  <!-- area rug -->
+  <rect x="165" y="455" width="470" height="110" rx="8" fill="#E7E0D3" stroke="#CFC5B4" stroke-width="3"/>
+  <!-- sofa -->
+  <rect x="190" y="340" width="380" height="115" rx="18" fill="#4B5B73"/>
+  <rect x="175" y="375" width="36" height="82" rx="10" fill="#3D4B60"/>
+  <rect x="548" y="375" width="36" height="82" rx="10" fill="#3D4B60"/>
+  <rect x="215" y="395" width="160" height="52" rx="8" fill="#5A6C87"/>
+  <rect x="382" y="395" width="160" height="52" rx="8" fill="#5A6C87"/>
+  <rect x="225" y="362" width="44" height="36" rx="6" fill="#F5B94A"/>
+  <rect x="495" y="362" width="44" height="36" rx="6" fill="#E07A5F"/>
+  <!-- coffee table with clutter -->
+  <rect x="275" y="472" width="210" height="44" rx="6" fill="#7D5A3C"/>
+  <rect x="305" y="458" width="45" height="14" fill="#3182CE"/>
+  <rect x="310" y="446" width="36" height="12" fill="#ECC94B"/>
+  <rect x="405" y="454" width="30" height="18" fill="#FFFFFF"/>
+  <!-- floor lamp & plant -->
+  <rect x="645" y="210" width="8" height="235" fill="#2D3748"/>
+  <polygon points="622,165 676,165 690,215 608,215" fill="#F5E6C8"/>
+  <ellipse cx="95" cy="390" rx="34" ry="42" fill="#487D42"/>
+  <rect x="75" y="408" width="40" height="42" rx="6" fill="#C47D55"/>
+</svg>

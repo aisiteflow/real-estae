@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HomeJury — Courtroom</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div id="root"><div class="auth-wrap"><div class="gavel">🔨</div></div></div>
+
+  <template id="tpl-auth">
+    <div class="auth-wrap">
+      <div class="card auth">
+        <a href="/" class="logo"><img src="/favicon.svg" alt="">HomeJury</a>
+        <h2 style="font-size:1.8rem;margin-top:1.4rem" id="authTitle">Summon your first jury</h2>
+        <p class="muted" id="authSub">2 free trials every month. No credit card.</p>
+        <div class="tabs"><button data-tab="signup" class="on">Create account</button><button data-tab="login">Log in</button></div>
+        <form id="authForm" class="row">
+          <div class="field su"><label>Full name</label><input class="input" name="name" autocomplete="name" placeholder="Jane Parker"></div>
+          <div class="field su"><label>Brokerage <span class="dim">(optional — shown on seller reports)</span></label><input class="input" name="brokerage" placeholder="Parker & Co. Realty"></div>
+          <div class="field"><label>Email</label><input class="input" name="email" type="email" autocomplete="email" required placeholder="jane@parkerrealty.com"></div>
+          <div class="field"><label>Password</label><input class="input" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"></div>
+          <button class="btn btn-gold btn-lg" type="submit" id="authBtn">Create free account</button>
+        </form>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-shell">
+    <div class="app">
+      <aside class="sidebar">
+        <a href="/" class="logo"><img src="/favicon.svg" alt="">HomeJury</a>
+        <button class="btn btn-gold" id="newBtn">⚖️ New trial</button>
+        <div>
+          <div class="side-label">Your trials</div>
+          <div class="side-list" id="trialList"></div>
+        </div>
+        <div style="margin-top:auto;display:grid;gap:.8rem">
+          <div class="usage" id="usage"></div>
+          <div class="side-item" id="profileBtn">👤 <span class="addr" id="meName"></span></div>
+          <div class="side-item" id="logoutBtn">↩ Log out</div>
+        </div>
+      </aside>
+      <main class="main" id="main"></main>
+    </div>
+    <div class="drawer" id="drawer"></div>
+  </template>
+
+  <template id="tpl-new">
+    <div class="main-head">
+      <div><span class="eyebrow">New trial</span><h1>Put a listing on trial</h1><p class="muted">The more the jury sees, the sharper the verdict. Photos matter most.</p></div>
+      <button class="btn btn-soft btn-sm" type="button" id="sampleBtn">✨ Load sample listing</button>
+    </div>
+    <div id="engineBanner"></div>
+    <form id="trialForm" class="card row" style="gap:1.2rem">
+      <div class="row row-2">
+        <div class="field"><label>Address or listing title *</label><input class="input" name="address" required placeholder="42 Maple Ridge Drive"></div>
+        <div class="field"><label>Market (city, country) *</label><input class="input" name="market" required placeholder="Austin, Texas, USA"></div>
+      </div>
+      <div class="row row-4">
+        <div class="field"><label>Property type</label>
+          <select class="input" name="propertyType"><option>Detached house</option><option>Semi-detached house</option><option>Townhouse</option><option>Condo / Apartment</option><option>Villa</option><option>Bungalow</option><option>Penthouse</option><option>Duplex</option><option>Land / Plot</option></select></div>
+        <div class="field" style="grid-column: span 2"><label>Asking price *</label>
+          <div class="input-group"><input class="input" name="price" required inputmode="numeric" placeholder="649,000">
+            <select class="input" name="currency"><option>USD</option><option>GBP</option><option>EUR</option><option>CAD</option><option>AUD</option><option>AED</option><option>NZD</option><option>SGD</option><option>SAR</option><option>INR</option><option>PKR</option><option>ZAR</option></select></div></div>
+        <div class="field"><label>Year built</label><input class="input" name="yearBuilt" inputmode="numeric" placeholder="1994"></div>
+      </div>
+      <div class="row row-4">
+        <div class="field"><label>Bedrooms</label><input class="input" name="beds" inputmode="decimal" value="3"></div>
+        <div class="field"><label>Bathrooms</label><input class="input" name="baths" inputmode="decimal" value="2"></div>
+        <div class="field"><label>Interior size</label>
+          <div class="input-group"><input class="input" name="size" inputmode="numeric" placeholder="2,100"><select class="input" name="sizeUnit"><option value="sqft">sqft</option><option value="sqm">m²</option></select></div></div>
+        <div class="field"><label>Monthly fees (HOA)</label><input class="input" name="monthlyFees" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <div class="field"><label>Listing description</label><textarea class="input" name="description" placeholder="Paste your draft MLS / portal description. Mention upgrades, outdoor space, location perks — and be honest about what needs work."></textarea></div>
+      <div class="field"><label>Comparable sales <span class="dim">(optional, sharpens the price verdict)</span></label><input class="input" name="comps" placeholder="e.g. 3 similar homes sold for $605k, $618k and $640k in the last 6 months"></div>
+      <div class="field">
+        <label>Listing photos <span class="dim">(up to 8 — put your hero shot first)</span></label>
+        <div class="dropzone" id="drop"><div style="font-size:2rem">📸</div><b>Drop photos here</b> or click to browse<div class="hint">JPG, PNG or WebP. We resize them in your browser.</div><input type="file" id="fileIn" accept="image/*" multiple hidden></div>
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap">
+        <span class="muted" id="quotaNote"></span>
+        <button class="btn btn-gold btn-lg" type="submit" id="runBtn">🔨 Summon the jury</button>
+      </div>
+    </form>
+  </template>
+
+  <script src="/js/app.js" type="module"></script>
+</body>
+</html>

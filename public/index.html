@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HomeJury — 12 AI buyers judge your listing before the market does</title>
+  <meta name="description" content="HomeJury assembles a jury of 12 AI home buyers — each with a real budget, family and dealbreakers — to tour your listing and tell you exactly why it will or won't sell. In 60 seconds.">
+  <meta property="og:title" content="HomeJury — Hear the verdict before the market does">
+  <meta property="og:description" content="12 AI buyers tour your listing and tell you the truth: who'd buy, who'd walk, what they'd offer, and what to fix.">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <div class="container">
+    <a href="/" class="logo"><img src="/favicon.svg" alt="">HomeJury</a>
+    <div class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="/r/demo">Sample verdict</a>
+      <a href="#pricing">Pricing</a>
+    </div>
+    <div class="nav-cta">
+      <a href="/app" class="btn btn-ghost btn-sm">Log in</a>
+      <a href="/app?signup=1" class="btn btn-gold btn-sm">Start free</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="eyebrow">⚖️ The world's first AI buyer jury for real estate</span>
+      <h1>Your listing is about to be judged. <span class="grad-text">Hear the verdict first.</span></h1>
+      <p class="lead">HomeJury assembles <b>12 AI home buyers</b> — each with a real budget, family and dealbreakers — to tour your photos and tell you exactly who'd buy, who'd walk, what they'd offer and what to fix. In about 60 seconds.</p>
+      <div class="hero-ctas">
+        <a href="/app?signup=1" class="btn btn-gold btn-lg">Put a listing on trial — free</a>
+        <a href="/r/demo" class="btn btn-ghost btn-lg">See a sample verdict</a>
+      </div>
+      <div class="hero-proof">
+        <span>✓ <b>2 free trials</b> / month</span>
+        <span>✓ No credit card</span>
+        <span>✓ Works in any market & currency</span>
+      </div>
+    </div>
+
+    <div class="courtroom reveal" aria-label="Live jury demonstration">
+      <div class="courtroom-head">
+        <span class="live-dot">JURY IN SESSION</span>
+        <span class="chip">42 Maple Ridge Dr · $649,000</span>
+      </div>
+      <div class="listing-mini">
+        <img src="/img/demo/exterior.svg" alt="" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 74 56%22><rect width=%2274%22 height=%2256%22 fill=%22%23161F3B%22/><path d=%22M20 30 L37 16 L54 30 V44 H20 Z%22 fill=%22%23F5B94A%22 opacity=%22.8%22/></svg>'">
+        <div><b>4 bd · 2.5 ba · 2,650 sqft</b><div class="muted" style="font-size:.82rem">Naperville, IL · listing goes live Friday</div></div>
+      </div>
+      <div class="seats" id="heroSeats"></div>
+      <div class="quote-feed" id="quoteFeed"></div>
+      <div class="court-foot">
+        <div class="mini-stat"><b class="vote-BUY" id="hsBuy">0</b><small>Buy</small></div>
+        <div class="mini-stat"><b class="vote-MAYBE" id="hsMaybe">0</b><small>Maybe</small></div>
+        <div class="mini-stat"><b class="vote-PASS" id="hsPass">0</b><small>Pass</small></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="problem">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="eyebrow">The problem</span>
+      <h2>Sellers don't believe you. <br>Buyers don't tell you.</h2>
+      <p>Every listing launches blind. You only find out what buyers really thought after weeks of silence — when the price cut is already overdue.</p>
+    </div>
+    <div class="pain-grid">
+      <div class="card pain reveal"><div class="big">“Let's just try my price first.”</div><p>You know it's overpriced. The seller doesn't. Without evidence, you lose the argument — and then the listing goes stale.</p></div>
+      <div class="card pain reveal"><div class="big">Showing feedback is useless.</div><p>“Nice home, not for us.” Real buyers rarely say the real reason — the dark bedroom, the road noise, the dated kitchen.</p></div>
+      <div class="card pain reveal"><div class="big">Day 1 is the only day 1.</div><p>A listing gets its biggest wave of attention in the first days. Launch with the wrong photos, copy or price and that wave is wasted.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="eyebrow">How it works</span>
+      <h2>A focus group for every listing.<br><span class="grad-text">In 60 seconds.</span></h2>
+    </div>
+    <div class="steps">
+      <div class="card step reveal"><div class="ico">📸</div><h3>Upload the listing</h3><p>Drop in your photos, price and draft description. Any country, any currency, any property type.</p></div>
+      <div class="card step reveal"><div class="ico">👥</div><h3>The jury deliberates</h3><p>12 distinct buyers built for that exact market — first-timers, families, investors, downsizers, relocators — tour it photo by photo.</p></div>
+      <div class="card step reveal"><div class="ico">⚖️</div><h3>Get the verdict</h3><p>Appeal score, votes, offer range, objections with fix-it ROI, rewritten listing copy and a seller-ready report link.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="eyebrow">What you get</span>
+      <h2>Everything a buyer would never say to your face</h2>
+    </div>
+    <div class="feature-grid">
+      <div class="card feature reveal"><div class="ico">🧑‍⚖️</div><h3>12 brutally honest buyers</h3><p>Each juror has an age, household, max budget, loves and dealbreakers — and votes BUY, MAYBE or PASS with a real offer.</p></div>
+      <div class="card feature reveal"><div class="ico">🎤</div><h3>Cross-examine any juror</h3><p>“What would make you offer asking?” Interview any buyer in character and get the objection behind the objection.</p></div>
+      <div class="card feature reveal"><div class="ico">🛠</div><h3>Fix-it ROI</h3><p>Every objection comes with a fix, a cost range and an estimated price uplift — so you know which $500 fix earns $15,000.</p></div>
+      <div class="card feature reveal"><div class="ico">📸</div><h3>Photo-by-photo critique</h3><p>Each photo is scored and critiqued. Know your hero shot, what to reshoot and what to cut before the photographer leaves.</p></div>
+      <div class="card feature reveal"><div class="ico">✍️</div><h3>Jury-proof listing copy</h3><p>A rewritten headline and description that leads with what buyers loved and honestly pre-empts what they feared.</p></div>
+      <div class="card feature reveal"><div class="ico">🔗</div><h3>Seller-ready verdict link</h3><p>Send a beautiful branded report to your seller. Let 12 buyers have the pricing conversation for you.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container split">
+    <div class="reveal">
+      <span class="eyebrow">The listing-appointment closer</span>
+      <h2 style="margin-top:1rem">Stop arguing about price. <span class="grad-text">Show the verdict.</span></h2>
+      <ul>
+        <li>Walk into the listing appointment with a jury verdict on their home — the agent who brings data wins the listing.</li>
+        <li>Turn “I think it's overpriced” into “9 of 12 buyers clustered below asking.”</li>
+        <li>Justify staging, repairs and new photos with a concrete fix-it ROI.</li>
+        <li>Re-run the trial after each change and show the seller their score going up.</li>
+      </ul>
+    </div>
+    <div class="card convo reveal">
+      <div class="bubble seller"><small>Seller</small>We want to list at $649k. The Hendersons got $640k last spring.</div>
+      <div class="bubble agent"><small>You</small>I ran it past HomeJury. 8 of 12 buyers would view it, but the median offer was $618k — and 5 of them flagged the dated upstairs bathrooms.</div>
+      <div class="bubble agent"><small>You</small>Here's the fun part: a ~$4k bathroom refresh had the biggest estimated uplift. Want to see what the young family said?</div>
+      <div class="bubble seller"><small>Seller</small>…okay, show me. Let's do the bathrooms.</div>
+    </div>
+  </div>
+</section>
+
+<section id="roi">
+  <div class="container">
+    <div class="card roi reveal">
+      <div>
+        <span class="eyebrow">Does it pay for itself?</span>
+        <h2 style="margin:.8rem 0 1.2rem">One extra listing a year.<br>That's all it takes.</h2>
+        <div class="field" style="margin-bottom:1.2rem"><label>Average sale price: <b id="roiPriceL" class="gold"></b></label><input type="range" id="roiPrice" min="150000" max="2000000" step="10000" value="550000"></div>
+        <div class="field" style="margin-bottom:1.2rem"><label>Your commission: <b id="roiCommL" class="gold"></b></label><input type="range" id="roiComm" min="1" max="6" step="0.25" value="2.5"></div>
+        <div class="field"><label>Extra listings won per year with HomeJury: <b id="roiDealsL" class="gold"></b></label><input type="range" id="roiDeals" min="1" max="12" step="1" value="2"></div>
+      </div>
+      <div class="roi-out">
+        <div class="muted">Extra commission per year</div>
+        <div class="num grad-text" id="roiOut">$0</div>
+        <div class="muted" style="margin-top:1rem">That's <b id="roiX" class="gold">0×</b> the cost of the Agent plan ($39/mo).</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="eyebrow">Pricing</span>
+      <h2>Cheaper than one bad price cut</h2>
+      <p>Start free. Upgrade when the jury starts winning you listings.</p>
+    </div>
+    <div class="pricing">
+      <div class="card plan reveal">
+        <h3>Free</h3><div class="muted">Try the jury</div>
+        <div class="price">$0<small>/mo</small></div>
+        <ul><li>2 trials per month</li><li>12-buyer jury</li><li>Fix-it ROI + copy rewrite</li><li>3 cross-exam questions / trial</li><li>Shareable report (HomeJury branded)</li></ul>
+        <a href="/app?signup=1" class="btn btn-ghost">Start free</a>
+      </div>
+      <div class="card plan hot reveal">
+        <span class="tag">MOST POPULAR</span>
+        <h3>Agent</h3><div class="muted">For solo agents</div>
+        <div class="price">$39<small>/mo</small></div>
+        <ul><li>20 trials per month</li><li>Photo-by-photo critique</li><li>50 cross-exam questions / trial</li><li>Seller-ready report links</li><li>Re-run after every fix</li></ul>
+        <a href="/app?plan=agent" class="btn btn-gold">Get Agent</a>
+      </div>
+      <div class="card plan reveal">
+        <h3>Pro</h3><div class="muted">For top producers</div>
+        <div class="price">$99<small>/mo</small></div>
+        <ul><li>Unlimited trials</li><li>Unlimited cross-examination</li><li><b>White-label</b> reports (your brand only)</li><li>Priority AI processing</li><li>Everything in Agent</li></ul>
+        <a href="/app?plan=pro" class="btn btn-ghost">Get Pro</a>
+      </div>
+      <div class="card plan reveal">
+        <h3>Brokerage</h3><div class="muted">For teams & offices</div>
+        <div class="price">$299<small>/mo</small></div>
+        <ul><li>Unlimited trials for the office</li><li>White-label reports</li><li>Recruiting edge for your agents</li><li>Onboarding call</li><li>Everything in Pro</li></ul>
+        <a href="/app?plan=brokerage" class="btn btn-ghost">Get Brokerage</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="container">
+    <div class="section-head reveal"><span class="eyebrow">FAQ</span><h2>Questions, answered</h2></div>
+    <div class="faq">
+      <details><summary>Are the jurors real people?</summary><p>No. Each juror is an AI persona generated for your listing's market and price band, with a realistic budget, household and priorities. They look at your actual photos and facts and react the way that type of buyer typically would. Think of it as a rehearsal with a very honest focus group.</p></details>
+      <details><summary>Is this an appraisal or valuation?</summary><p>No. HomeJury is a marketing and pricing-conversation tool. Offer ranges and suggested prices are simulated buyer sentiment, not a valuation. Always use comparable sales and professional judgment for pricing.</p></details>
+      <details><summary>Which countries does it work in?</summary><p>Any. Tell the jury the market (e.g. “Austin, Texas”, “Manchester, UK”, “Dubai Marina”) and currency, and it builds buyers that fit that market.</p></details>
+      <details><summary>Can my seller see the report?</summary><p>Yes — every trial has a share link with a polished, printable seller report. On Pro and Brokerage plans the report carries only your branding.</p></details>
+      <details><summary>Is it fair-housing safe?</summary><p>The listing rewrite describes the property, never who “should” live there, and avoids protected-class language. You should still review all copy before publishing.</p></details>
+      <details><summary>Can I cancel anytime?</summary><p>Yes. Plans are month-to-month and you can cancel from your billing page in one click.</p></details>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:2rem">
+  <div class="container">
+    <div class="final-cta reveal">
+      <span class="eyebrow">Court is in session</span>
+      <h2 style="margin:1rem 0">Your next listing deserves a fair trial.</h2>
+      <p class="muted" style="max-width:560px;margin:0 auto 2rem">Find out what buyers really think before they scroll past. Two free trials every month.</p>
+      <a href="/app?signup=1" class="btn btn-gold btn-lg">Summon your first jury</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <a href="/" class="logo" style="font-size:1.05rem"><img src="/favicon.svg" alt="" style="width:26px;height:26px">HomeJury</a>
+    <span>© <span id="yr"></span> HomeJury. AI-simulated buyer feedback — not an appraisal.</span>
+    <span><a href="/r/demo">Sample report</a> · <a href="#pricing">Pricing</a> · <a href="/app">Log in</a></span>
+  </div>
+</footer>
+
+<script src="/js/landing.js" type="module"></script>
+</body>
+</html>

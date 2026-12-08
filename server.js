@@ -1,0 +1,403 @@
+// HomeJury server - zero-framework Node.js (http + node:sqlite).
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { promisify } from 'node:util';
+
+if (fs.existsSync('.env')) process.loadEnvFile('.env');
+
+const { db, PLANS, publicUser, trialsThisMonth, UPLOAD_DIR } = await import('./lib/db.js');
+const { runJury, runSimulator, crossExamine, aiEnabled } = await import('./lib/jury.js');
+const billing = await import('./lib/billing.js');
+
+const PORT = Number(process.env.PORT || 3000);
+const APP_URL = (process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const PUBLIC = path.resolve('public');
+const DEMO_BILLING = !billing.billingLive() && process.env.DEMO_BILLING !== 'false';
+const scrypt = promisify(crypto.scrypt);
+
+// ---------------------------------------------------------------------------
+// helpers
+// ---------------------------------------------------------------------------
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain' };
+
+function send(res, status, body, headers = {}) {
+  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
+  res.writeHead(status, { 'Content-Type': isObj ? 'application/json' : 'text/plain', ...SEC_HEADERS, ...headers });
+  res.end(isObj ? JSON.stringify(body) : body);
+}
+const SEC_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN' };
+
+function serveFile(res, file, cache = 'no-cache', isHead = false) {
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return send(res, 404, 'Not found');
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': cache, ...SEC_HEADERS });
+    if (isHead) return res.end();
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+function readBody(req, limit = 25 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > limit) { reject(Object.assign(new Error('Payload too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+async function json(req, limit) {
+  const raw = await readBody(req, limit);
+  try { return raw ? JSON.parse(raw) : {}; } catch { throw Object.assign(new Error('Invalid JSON'), { status: 400 }); }
+}
+
+function cookies(req) {
+  const out = {};
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    try {
+      const k = decodeURIComponent(part.slice(0, idx).trim());
+      const v = decodeURIComponent(part.slice(idx + 1).trim());
+      if (k) out[k] = v;
+    } catch { /* ignore malformed cookies */ }
+  }
+  return out;
+}
+
+function currentUser(req) {
+  const token = cookies(req).hj_session;
+  if (!token) return null;
+  return db.prepare(`SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > datetime('now')`).get(token) || null;
+}
+
+function sessionCookie(token, maxAge) {
+  const secure = APP_URL.startsWith('https') ? '; Secure' : '';
+  return `hj_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+async function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  const key = await scrypt(pw, salt, 64);
+  return `${salt.toString('hex')}:${key.toString('hex')}`;
+}
+async function checkPassword(pw, stored) {
+  const [salt, hex] = stored.split(':');
+  const key = await scrypt(pw, Buffer.from(salt, 'hex'), 64);
+  return crypto.timingSafeEqual(key, Buffer.from(hex, 'hex'));
+}
+
+// tiny in-memory rate limiter
+const hits = new Map();
+function limited(key, max, windowMs) {
+  const now = Date.now();
+  const arr = (hits.get(key) || []).filter(t => now - t < windowMs);
+  arr.push(now); hits.set(key, arr);
+  return arr.length > max;
+}
+const ip = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+
+const fail = (status, message) => Object.assign(new Error(message), { status });
+
+// ---------------------------------------------------------------------------
+// listing validation
+// ---------------------------------------------------------------------------
+const CURRENCIES = ['USD', 'GBP', 'EUR', 'CAD', 'AUD', 'AED', 'NZD', 'SGD', 'INR', 'ZAR', 'PKR', 'SAR'];
+function cleanListing(b) {
+  const s = (v, n = 200) => String(v ?? '').trim().slice(0, n);
+  const num = v => { const n = Number(String(v ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : 0; };
+  const l = {
+    address: s(b.address), market: s(b.market, 120), propertyType: s(b.propertyType, 60) || 'House',
+    price: num(b.price), currency: CURRENCIES.includes(b.currency) ? b.currency : 'USD',
+    beds: num(b.beds), baths: num(b.baths), size: num(b.size), sizeUnit: b.sizeUnit === 'sqm' ? 'sqm' : 'sqft',
+    yearBuilt: num(b.yearBuilt) || null, monthlyFees: num(b.monthlyFees) || 0,
+    comps: s(b.comps, 600), description: s(b.description, 4000),
+  };
+  if (!l.address) throw fail(400, 'Address is required');
+  if (!l.market) throw fail(400, 'Market (city, country) is required');
+  if (l.price <= 0) throw fail(400, 'Asking price is required');
+  return l;
+}
+
+function decodePhotos(list = []) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 8).map(d => {
+    const m = /^data:(image\/(jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d));
+    if (!m) return null;
+    return { mime: m[1], base64: m[3], ext: m[2] === 'jpeg' ? 'jpg' : m[2] };
+  }).filter(Boolean);
+}
+
+// ---------------------------------------------------------------------------
+// trial persistence
+// ---------------------------------------------------------------------------
+function rowToTrial(row, { includeOwner = false } = {}) {
+  const t = {
+    id: row.id, shareId: row.share_id, address: row.address, price: row.price,
+    listing: JSON.parse(row.listing), verdict: JSON.parse(row.verdict),
+    photos: Array.from({ length: row.photos }, (_, i) => photoUrl(row, i)),
+    engine: row.engine, createdAt: row.created_at,
+  };
+  if (includeOwner) t.userId = row.user_id;
+  return t;
+}
+function photoUrl(row, i) {
+  const dir = path.join(UPLOAD_DIR, row.id);
+  if (row.user_id === null && row.share_id === 'demo') return `/img/demo/${DEMO_PHOTOS[i]}`;
+  const f = fs.existsSync(dir) ? fs.readdirSync(dir).find(n => n.startsWith(`${i + 1}.`)) : null;
+  return f ? `/uploads/${row.id}/${f}` : '';
+}
+
+async function createTrial(userId, listing, photos) {
+  const { engine, verdict } = await runJury(listing, photos);
+  const id = crypto.randomUUID();
+  const shareId = crypto.randomBytes(6).toString('base64url');
+  if (photos.length) {
+    const dir = path.join(UPLOAD_DIR, id);
+    fs.mkdirSync(dir, { recursive: true });
+    photos.forEach((p, i) => fs.writeFileSync(path.join(dir, `${i + 1}.${p.ext}`), Buffer.from(p.base64, 'base64')));
+  }
+  db.prepare(`INSERT INTO trials (id, user_id, share_id, address, price, listing, verdict, photos, engine) VALUES (?,?,?,?,?,?,?,?,?)`)
+    .run(id, userId, shareId, listing.address, listing.price, JSON.stringify(listing), JSON.stringify(verdict), photos.length, engine);
+  return db.prepare('SELECT * FROM trials WHERE id = ?').get(id);
+}
+
+// demo report (public sample at /r/demo)
+const DEMO_PHOTOS = fs.existsSync(path.join(PUBLIC, 'img', 'demo'))
+  ? fs.readdirSync(path.join(PUBLIC, 'img', 'demo')).filter(f => /\.(jpe?g|png|webp|svg)$/i.test(f)).sort((a, b) => order(a) - order(b))
+  : [];
+function order(f) { const i = ['exterior', 'kitchen', 'living', 'bedroom', 'backyard'].findIndex(k => f.startsWith(k)); return i < 0 ? 99 : i; }
+
+async function ensureDemo() {
+  const existing = db.prepare(`SELECT id, photos FROM trials WHERE share_id = 'demo'`).get();
+  if (existing && existing.photos === DEMO_PHOTOS.length) return;
+  if (existing) db.prepare(`DELETE FROM trials WHERE id = ?`).run(existing.id);
+  const listing = {
+    address: '42 Maple Ridge Drive, Naperville, IL', market: 'Naperville, Illinois, USA', propertyType: 'Detached house',
+    price: 649000, currency: 'USD', beds: 4, baths: 2.5, size: 2650, sizeUnit: 'sqft', yearBuilt: 1994, monthlyFees: 45,
+    comps: 'Similar 4-bed homes nearby sold for $605k, $618k and $640k in the last 6 months',
+    description: 'Welcome home! Spacious 4 bed, 2.5 bath two-storey on a quiet street within an award-winning school district. Updated kitchen with a new quartz island, bright open-plan living room, two-car garage and a huge backyard with deck and mature trees. Some original finishes upstairs ready for your personal touch. Walk to parks and the elementary school.',
+  };
+  // demo is always generated by the simulator so it is stable and free
+  const { verdict } = runSimulator(listing, DEMO_PHOTOS.length);
+  db.prepare(`INSERT INTO trials (id, user_id, share_id, address, price, listing, verdict, photos, engine) VALUES (?,?,?,?,?,?,?,?,?)`)
+    .run(crypto.randomUUID(), null, 'demo', listing.address, listing.price, JSON.stringify(listing), JSON.stringify(verdict), DEMO_PHOTOS.length, 'simulator');
+}
+
+// ---------------------------------------------------------------------------
+// router
+// ---------------------------------------------------------------------------
+const routes = [];
+const route = (method, pattern, handler) => routes.push({ method, re: new RegExp(`^${pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`), handler });
+
+route('GET', '/api/config', () => ({
+  aiEnabled: aiEnabled(), billingLive: billing.billingLive(), demoBilling: DEMO_BILLING,
+  plans: Object.entries(PLANS).map(([id, p]) => ({ id, ...p })),
+}));
+
+route('POST', '/api/auth/signup', async (req, res) => {
+  if (limited(`signup:${ip(req)}`, 10, 3600e3)) throw fail(429, 'Too many sign-ups, try again later');
+  const b = await json(req, 10e3);
+  const email = String(b.email || '').trim().toLowerCase();
+  const name = String(b.name || '').trim().slice(0, 80);
+  const password = String(b.password || '');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(400, 'Enter a valid email');
+  if (!name) throw fail(400, 'Enter your name');
+  if (password.length < 8) throw fail(400, 'Password must be at least 8 characters');
+  if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) throw fail(409, 'An account with this email already exists — log in instead');
+  const r = db.prepare('INSERT INTO users (email, name, brokerage, password_hash) VALUES (?,?,?,?)')
+    .run(email, name, String(b.brokerage || '').trim().slice(0, 120), await hashPassword(password));
+  return startSession(res, Number(r.lastInsertRowid));
+});
+
+route('POST', '/api/auth/login', async (req, res) => {
+  if (limited(`login:${ip(req)}`, 20, 900e3)) throw fail(429, 'Too many attempts, wait a few minutes');
+  const b = await json(req, 10e3);
+  const u = db.prepare('SELECT * FROM users WHERE email = ?').get(String(b.email || '').trim().toLowerCase());
+  if (!u || !(await checkPassword(String(b.password || ''), u.password_hash))) throw fail(401, 'Wrong email or password');
+  return startSession(res, u.id);
+});
+
+function startSession(res, userId) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))`).run(token, userId);
+  res.setHeader('Set-Cookie', sessionCookie(token, 30 * 86400));
+  return { user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId)) };
+}
+
+route('POST', '/api/auth/logout', (req, res) => {
+  const token = cookies(req).hj_session;
+  if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  res.setHeader('Set-Cookie', sessionCookie('', 0));
+  return { ok: true };
+});
+
+route('GET', '/api/me', (req) => ({ user: publicUser(currentUser(req)) }));
+
+route('POST', '/api/me', async (req) => {
+  const u = requireUser(req);
+  const b = await json(req, 10e3);
+  db.prepare('UPDATE users SET name = ?, brokerage = ? WHERE id = ?').run(String(b.name || u.name).slice(0, 80), String(b.brokerage ?? u.brokerage).slice(0, 120), u.id);
+  return { user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(u.id)) };
+});
+
+function requireUser(req) {
+  const u = currentUser(req);
+  if (!u) throw fail(401, 'Please log in');
+  return u;
+}
+
+route('POST', '/api/trials', async (req) => {
+  const u = requireUser(req);
+  const plan = PLANS[u.plan] || PLANS.free;
+  if (trialsThisMonth(u.id) >= plan.trialsPerMonth) throw fail(402, `You've used all ${plan.trialsPerMonth} trials on the ${plan.name} plan this month. Upgrade to keep going.`);
+  if (limited(`trial:${u.id}`, 6, 60e3)) throw fail(429, 'Slow down — one trial at a time');
+  const b = await json(req);
+  const listing = cleanListing(b.listing || {});
+  const photos = decodePhotos(b.photos);
+  const row = await createTrial(u.id, listing, photos);
+  return { trial: rowToTrial(row), user: publicUser(u) };
+});
+
+route('GET', '/api/trials', (req) => {
+  const u = requireUser(req);
+  const rows = db.prepare('SELECT id, share_id, address, price, listing, verdict, created_at FROM trials WHERE user_id = ? ORDER BY created_at DESC LIMIT 200').all(u.id);
+  return {
+    trials: rows.map(r => {
+      const v = JSON.parse(r.verdict); const l = JSON.parse(r.listing);
+      return { id: r.id, shareId: r.share_id, address: r.address, price: r.price, currency: l.currency, appeal: v.appeal_score, priceVerdict: v.price_verdict, stats: v.stats, createdAt: r.created_at };
+    }),
+  };
+});
+
+function ownedTrial(req, id) {
+  const u = requireUser(req);
+  const row = db.prepare('SELECT * FROM trials WHERE id = ? AND user_id = ?').get(id, u.id);
+  if (!row) throw fail(404, 'Trial not found');
+  return { u, row };
+}
+
+route('GET', '/api/trials/:id', (req, res, p) => {
+  const { row } = ownedTrial(req, p.id);
+  const exams = db.prepare('SELECT juror, question, answer, created_at FROM cross_exams WHERE trial_id = ? ORDER BY id').all(row.id);
+  return { trial: { ...rowToTrial(row), crossExams: exams } };
+});
+
+route('DELETE', '/api/trials/:id', (req, res, p) => {
+  const { row } = ownedTrial(req, p.id);
+  db.prepare('DELETE FROM trials WHERE id = ?').run(row.id);
+  fs.rmSync(path.join(UPLOAD_DIR, row.id), { recursive: true, force: true });
+  return { ok: true };
+});
+
+route('POST', '/api/trials/:id/ask', async (req, res, p) => {
+  const { u, row } = ownedTrial(req, p.id);
+  const plan = PLANS[u.plan] || PLANS.free;
+  const used = db.prepare('SELECT COUNT(*) AS n FROM cross_exams WHERE trial_id = ?').get(row.id).n;
+  if (used >= plan.crossExam) throw fail(402, `The ${plan.name} plan includes ${plan.crossExam} cross-examination questions per trial. Upgrade for more.`);
+  const b = await json(req, 10e3);
+  const juror = Number(b.juror); const question = String(b.question || '').trim().slice(0, 500);
+  if (!question) throw fail(400, 'Ask a question');
+  const listing = JSON.parse(row.listing); const verdict = JSON.parse(row.verdict);
+  if (!verdict.jurors[juror]) throw fail(400, 'Unknown juror');
+  const history = db.prepare('SELECT question, answer FROM cross_exams WHERE trial_id = ? AND juror = ? ORDER BY id').all(row.id, juror);
+  const answer = await crossExamine(listing, verdict, juror, question, history);
+  db.prepare('INSERT INTO cross_exams (trial_id, juror, question, answer) VALUES (?,?,?,?)').run(row.id, juror, question, answer);
+  return { answer, remaining: plan.crossExam - used - 1 };
+});
+
+route('GET', '/api/public/trials/:shareId', (req, res, p) => {
+  const row = db.prepare('SELECT * FROM trials WHERE share_id = ?').get(p.shareId);
+  if (!row) throw fail(404, 'Report not found');
+  const owner = row.user_id ? db.prepare('SELECT name, brokerage, email, plan FROM users WHERE id = ?').get(row.user_id) : null;
+  const plan = owner ? (PLANS[owner.plan] || PLANS.free) : PLANS.free;
+  return {
+    trial: rowToTrial(row),
+    agent: owner ? { name: owner.name, brokerage: owner.brokerage, email: owner.email } : { name: 'HomeJury Demo', brokerage: 'Sample report', email: '' },
+    whiteLabel: plan.whiteLabel,
+  };
+});
+
+// billing
+route('POST', '/api/billing/checkout', async (req) => {
+  const u = requireUser(req);
+  const b = await json(req, 10e3);
+  const plan = String(b.plan || '');
+  if (!['agent', 'pro', 'brokerage'].includes(plan)) throw fail(400, 'Unknown plan');
+  if (billing.billingLive()) return { url: await billing.createCheckout({ user: u, plan, appUrl: APP_URL }) };
+  if (!DEMO_BILLING) throw fail(503, 'Billing is not configured');
+  db.prepare('UPDATE users SET plan = ? WHERE id = ?').run(plan, u.id); // demo mode: instant upgrade
+  return { url: `/app?upgraded=${plan}`, demo: true };
+});
+
+route('POST', '/api/billing/portal', async (req) => {
+  const u = requireUser(req);
+  if (billing.billingLive() && u.stripe_customer_id) return { url: await billing.createPortal({ customerId: u.stripe_customer_id, appUrl: APP_URL }) };
+  if (DEMO_BILLING) { db.prepare(`UPDATE users SET plan = 'free' WHERE id = ?`).run(u.id); return { url: '/app?downgraded=1', demo: true }; }
+  throw fail(400, 'No active subscription');
+});
+
+route('POST', '/api/stripe/webhook', async (req) => {
+  const raw = await readBody(req, 1e6);
+  const event = billing.verifyWebhook(raw, req.headers['stripe-signature']);
+  if (!event) throw fail(400, 'Bad signature');
+  const obj = event.data?.object || {};
+  if (event.type === 'checkout.session.completed') {
+    const userId = Number(obj.client_reference_id || obj.metadata?.user_id);
+    const plan = obj.metadata?.plan;
+    if (userId && PLANS[plan]) db.prepare('UPDATE users SET plan = ?, stripe_customer_id = ? WHERE id = ?').run(plan, obj.customer || null, userId);
+  } else if (event.type === 'customer.subscription.updated') {
+    const plan = obj.metadata?.plan;
+    const active = ['active', 'trialing', 'past_due'].includes(obj.status);
+    db.prepare('UPDATE users SET plan = ? WHERE stripe_customer_id = ?').run(active && PLANS[plan] ? plan : 'free', obj.customer);
+  } else if (event.type === 'customer.subscription.deleted') {
+    db.prepare(`UPDATE users SET plan = 'free' WHERE stripe_customer_id = ?`).run(obj.customer);
+  }
+  return { received: true };
+});
+
+// ---------------------------------------------------------------------------
+// http server
+// ---------------------------------------------------------------------------
+const PAGES = { '/': 'index.html', '/app': 'app.html', '/pricing': 'index.html' };
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, APP_URL);
+  const pathname = decodeURIComponent(url.pathname);
+  try {
+    if (pathname.startsWith('/api/')) {
+      for (const r of routes) {
+        if (r.method !== req.method) continue;
+        const m = r.re.exec(pathname);
+        if (m) { const out = await r.handler(req, res, m.groups || {}); return send(res, 200, out); }
+      }
+      return send(res, 404, { error: 'Not found' });
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
+    const isHead = req.method === 'HEAD';
+    if (PAGES[pathname]) return serveFile(res, path.join(PUBLIC, PAGES[pathname]), 'no-cache', isHead);
+    if (/^\/r\/[\w-]+$/.test(pathname)) return serveFile(res, path.join(PUBLIC, 'report.html'), 'no-cache', isHead);
+    if (pathname.startsWith('/uploads/')) {
+      const f = path.resolve(UPLOAD_DIR, '.' + pathname.slice('/uploads'.length));
+      if (!f.startsWith(UPLOAD_DIR)) return send(res, 403, 'Forbidden');
+      return serveFile(res, f, 'public, max-age=86400', isHead);
+    }
+    const f = path.resolve(PUBLIC, '.' + pathname);
+    if (!f.startsWith(PUBLIC)) return send(res, 403, 'Forbidden');
+    return serveFile(res, f, 'public, max-age=300', isHead);
+  } catch (err) {
+    const status = err.status || 500;
+    if (status === 500) console.error(err);
+    return send(res, status, { error: status === 500 ? 'Something went wrong' : err.message });
+  }
+});
+
+await ensureDemo();
+db.prepare(`DELETE FROM sessions WHERE expires_at <= datetime('now')`).run();
+server.listen(PORT, () => {
+  console.log(`\n  ⚖️  HomeJury running at ${APP_URL}`);
+  console.log(`     AI engine : ${aiEnabled() ? 'Gemini (live)' : 'Simulator (set GEMINI_API_KEY for real AI)'}`);
+  console.log(`     Billing   : ${billing.billingLive() ? 'Stripe (live)' : DEMO_BILLING ? 'Demo mode (instant upgrades)' : 'disabled'}\n`);
+});
+
+export { server };

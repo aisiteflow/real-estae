@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs>
+    <linearGradient id="bsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7EB8EB"/><stop offset="1" stop-color="#D9EEFA"/></linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6AA84F"/><stop offset="1" stop-color="#4B8435"/></linearGradient>
+  </defs>
+  <rect width="800" height="310" fill="url(#bsky)"/>
+  <!-- mature trees -->
+  <circle cx="110" cy="195" r="105" fill="#2E5D2B"/>
+  <circle cx="205" cy="165" r="88" fill="#3B7237"/>
+  <circle cx="675" cy="180" r="110" fill="#2B5828"/>
+  <circle cx="570" cy="170" r="85" fill="#3E7639"/>
+  <circle cx="400" cy="210" r="70" fill="#4B8844"/>
+  <!-- wood fence -->
+  <rect y="275" width="800" height="75" fill="#B68B5E"/>
+  <g stroke="#926A41" stroke-width="2">
+    <line x1="50" y1="275" x2="50" y2="350"/><line x1="100" y1="275" x2="100" y2="350"/><line x1="150" y1="275" x2="150" y2="350"/>
+    <line x1="200" y1="275" x2="200" y2="350"/><line x1="250" y1="275" x2="250" y2="350"/><line x1="300" y1="275" x2="300" y2="350"/>
+    <line x1="350" y1="275" x2="350" y2="350"/><line x1="400" y1="275" x2="400" y2="350"/><line x1="450" y1="275" x2="450" y2="350"/>
+    <line x1="500" y1="275" x2="500" y2="350"/><line x1="550" y1="275" x2="550" y2="350"/><line x1="600" y1="275" x2="600" y2="350"/>
+    <line x1="650" y1="275" x2="650" y2="350"/><line x1="700" y1="275" x2="700" y2="350"/><line x1="750" y1="275" x2="750" y2="350"/>
+  </g>
+  <!-- spacious green backyard -->
+  <rect y="340" width="800" height="260" fill="url(#grass)"/>
+  <!-- wooden deck in foreground -->
+  <polygon points="120,455 680,455 760,600 40,600" fill="#9E6E42"/>
+  <g stroke="#7C532E" stroke-width="2">
+    <line x1="95" y1="485" x2="705" y2="485"/><line x1="75" y1="520" x2="725" y2="520"/>
+    <line x1="55" y1="558" x2="745" y2="558"/>
+  </g>
+  <!-- patio chairs & table -->
+  <ellipse cx="400" cy="492" rx="56" ry="18" fill="#F5F3EE" stroke="#CBD5E0" stroke-width="3"/>
+  <rect x="396" y="510" width="8" height="32" fill="#4A5568"/>
+  <rect x="315" y="468" width="42" height="44" rx="6" fill="#2D3748"/>
+  <rect x="445" y="468" width="42" height="44" rx="6" fill="#2D3748"/>
+</svg>

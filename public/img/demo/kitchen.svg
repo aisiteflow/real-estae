@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6F2EA"/><stop offset="1" stop-color="#E6DFD2"/></linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C89E6E"/><stop offset="1" stop-color="#A87E50"/></linearGradient>
+    <linearGradient id="oak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C6894A"/><stop offset="1" stop-color="#A56C33"/></linearGradient>
+  </defs>
+  <rect width="800" height="440" fill="url(#wall)"/>
+  <polygon points="0,440 800,440 800,600 0,600" fill="url(#floor)"/>
+  <!-- back window -->
+  <rect x="320" y="75" width="180" height="145" fill="#CBE4F5" stroke="#FFFFFF" stroke-width="8"/>
+  <line x1="410" y1="75" x2="410" y2="220" stroke="#FFFFFF" stroke-width="5"/>
+  <!-- dated oak wall cabinets -->
+  <g fill="url(#oak)" stroke="#7F5123" stroke-width="2">
+    <rect x="75" y="65" width="95" height="150"/>
+    <rect x="172" y="65" width="95" height="150"/>
+    <rect x="545" y="65" width="95" height="150"/>
+    <rect x="642" y="65" width="95" height="150"/>
+    <rect x="75" y="290" width="235" height="150"/>
+    <rect x="510" y="290" width="227" height="150"/>
+  </g>
+  <!-- stainless range & hood -->
+  <rect x="310" y="295" width="200" height="145" fill="#B8C0C8" stroke="#7A838C" stroke-width="2"/>
+  <rect x="330" y="330" width="160" height="88" rx="4" fill="#2A3038"/>
+  <polygon points="340,65 480,65 505,135 315,135" fill="#CFD6DC"/>
+  <!-- cabinet door frames -->
+  <g fill="none" stroke="#8C5928" stroke-width="2">
+    <rect x="86" y="78" width="73" height="124"/><rect x="183" y="78" width="73" height="124"/>
+    <rect x="556" y="78" width="73" height="124"/><rect x="653" y="78" width="73" height="124"/>
+  </g>
+  <!-- modern white quartz island in foreground -->
+  <rect x="165" y="365" width="470" height="165" rx="6" fill="#2D3748"/>
+  <rect x="150" y="348" width="500" height="24" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <path d="M210,358 Q260,353 310,362 M480,355 Q535,363 590,356" fill="none" stroke="#CBD5E0" stroke-width="2"/>
+  <!-- pendant lights -->
+  <line x1="295" y1="0" x2="295" y2="115" stroke="#2D3748" stroke-width="3"/>
+  <ellipse cx="295" cy="122" rx="28" ry="14" fill="#F5B94A"/>
+  <line x1="505" y1="0" x2="505" y2="115" stroke="#2D3748" stroke-width="3"/>
+  <ellipse cx="505" cy="122" rx="28" ry="14" fill="#F5B94A"/>
+  <!-- barstools -->
+  <g fill="#4A5568">
+    <rect x="235" y="455" width="52" height="14" rx="5"/><rect x="256" y="469" width="10" height="75"/>
+    <rect x="375" y="455" width="52" height="14" rx="5"/><rect x="396" y="469" width="10" height="75"/>
+    <rect x="515" y="455" width="52" height="14" rx="5"/><rect x="536" y="469" width="10" height="75"/>
+  </g>
+  <rect x="345" y="315" width="90" height="33" rx="6" fill="#E53E3E" opacity=".85"/>
+  <circle cx="390" cy="312" r="14" fill="#48BB78"/>
+</svg>
