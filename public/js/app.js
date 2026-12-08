@@ -29,6 +29,7 @@ async function afterLogin() {
     history.replaceState(null, '', '/app');
     return checkout(plan);
   }
+  if (params.get('google')) { toast('Signed in with Google — your trials are saved!'); history.replaceState(null, '', '/app'); }
   if (params.get('upgraded')) { toast(`🎉 You're on the ${state.user.planName} plan. Court is in session!`); history.replaceState(null, '', '/app'); }
   if (params.get('downgraded')) { toast('Subscription cancelled — you are back on Free.'); history.replaceState(null, '', '/app'); }
   showShell();
@@ -39,6 +40,10 @@ async function afterLogin() {
 // ---------------------------------------------------------------------------
 function showAuth(mode) {
   root.innerHTML = ''; root.appendChild(tpl('tpl-auth'));
+  const gBox = document.getElementById('googleBox');
+  if (gBox && state.config?.googleAuthEnabled) {
+    gBox.innerHTML = `<a href="/api/auth/google" class="btn btn-soft" style="width:100%">Continue with Google</a><div class="dim center" style="font-size:.78rem;margin-top:.8rem">or use email</div>`;
+  }
   const form = document.getElementById('authForm');
   const setMode = (m) => {
     mode = m;
@@ -71,8 +76,11 @@ async function showShell() {
   const isGuest = state.user.email?.endsWith('@guest.homejury');
   const logoutBtn = document.getElementById('logoutBtn');
   if (isGuest) {
-    logoutBtn.textContent = '🔐 Log in / Save account';
-    logoutBtn.onclick = () => showAuth('signup');
+    logoutBtn.textContent = state.config?.googleAuthEnabled ? 'G Save with Google' : '🔐 Save account';
+    logoutBtn.onclick = () => {
+      if (state.config?.googleAuthEnabled) location.href = '/api/auth/google';
+      else showAuth('signup');
+    };
   } else {
     logoutBtn.onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); location.href = '/'; };
   }
@@ -335,19 +343,19 @@ function modal(html) {
 
 function showPlans(reason) {
   const u = state.user;
-  const features = { free: ['2 trials / month', '3 cross-exam questions', 'HomeJury-branded reports'], agent: ['20 trials / month', '50 cross-exam questions', 'Photo critique', 'Seller report links'], pro: ['Unlimited trials', 'Unlimited cross-exam', 'White-label reports'], brokerage: ['Unlimited for your office', 'White-label reports', 'Onboarding call'] };
+  const features = { free: ['2 trials / month', '3 cross-exam questions', 'HomeJury-branded reports'], agent: ['20 trials / month', '50 cross-exam questions', 'Photo critique', 'Seller report links'] };
   const m = modal(`
     <span class="eyebrow">Plans</span>
     <h2 style="margin:.6rem 0 .4rem">${reason ? esc(reason) : 'Upgrade your courtroom'}</h2>
-    <p class="muted" style="margin-bottom:1.6rem">${state.config.billingLive ? 'Secure checkout by Stripe. Cancel anytime.' : '🧪 Demo billing: upgrades apply instantly without payment. Add Stripe keys to go live.'}</p>
-    <div class="pricing">${state.config.plans.map(p => `
+    <p class="muted" style="margin-bottom:1.6rem">${state.config.billingLive ? 'Secure checkout by Lemon Squeezy. Cancel anytime.' : '🧪 Demo billing: upgrades apply instantly without payment. Add Lemon Squeezy keys to go live.'}</p>
+    <div class="pricing" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">${state.config.plans.map(p => `
       <div class="card plan ${p.id === 'agent' ? 'hot' : ''}">
-        ${p.id === 'agent' ? '<span class="tag">MOST POPULAR</span>' : ''}
+        ${p.id === 'agent' ? '<span class="tag">WEEK 1 LAUNCH</span>' : ''}
         <h3>${p.name}</h3><div class="price">$${p.price}<small>/mo</small></div>
-        <ul>${features[p.id].map(f => `<li>${f}</li>`).join('')}</ul>
+        <ul>${(features[p.id] || []).map(f => `<li>${f}</li>`).join('')}</ul>
         ${u.plan === p.id ? '<button class="btn btn-soft" disabled>Current plan</button>'
           : p.id === 'free' ? `<button class="btn btn-ghost" data-portal>Downgrade</button>`
-          : `<button class="btn ${p.id === 'agent' ? 'btn-gold' : 'btn-ghost'}" data-plan="${p.id}">Choose ${p.name}</button>`}
+          : `<button class="btn ${p.id === 'agent' ? 'btn-gold' : 'btn-ghost'}" data-plan="${p.id}">Choose ${p.name} — $${p.price}/mo</button>`}
       </div>`).join('')}</div>`);
   m.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => checkout(b.dataset.plan, b));
   m.querySelectorAll('[data-portal]').forEach(b => b.onclick = async () => {

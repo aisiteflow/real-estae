@@ -77,7 +77,7 @@ try {
   const cfg = await req('/api/config');
   assert.equal(cfg.status, 200);
   assert.equal(cfg.data.demoBilling, true);
-  assert.equal(cfg.data.plans.length, 4);
+  assert.equal(cfg.data.plans.length, 2);
 
   const demo = await req('/api/public/trials/demo');
   assert.equal(demo.status, 200);

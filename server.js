@@ -192,6 +192,7 @@ const route = (method, pattern, handler) => routes.push({ method, re: new RegExp
 
 route('GET', '/api/config', () => ({
   aiEnabled: aiEnabled(), billingLive: billing.billingLive(), demoBilling: DEMO_BILLING,
+  googleAuthEnabled: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
   plans: Object.entries(PLANS).map(([id, p]) => ({ id, ...p })),
 }));
 
@@ -232,6 +233,67 @@ route('POST', '/api/auth/guest', (req, res) => {
   const r = db.prepare('INSERT INTO users (email, name, brokerage, password_hash) VALUES (?,?,?,?)')
     .run(`guest_${id}@guest.homejury`, 'Guest Agent', '', 'guest');
   return startSession(res, Number(r.lastInsertRowid));
+});
+
+route('GET', '/api/auth/google', (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) throw fail(503, 'Google Sign-In is not configured yet');
+  const origin = req.headers.host ? `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}` : APP_URL;
+  const state = crypto.randomBytes(16).toString('hex');
+  res.setHeader('Set-Cookie', `hj_oauth_state=${state}; HttpOnly; Path=/; SameSite=Lax; Max-Age=600`);
+  const qs = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: `${origin}/api/auth/google/callback`,
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    prompt: 'select_account',
+  });
+  return { redirect: `https://accounts.google.com/o/oauth2/v2/auth?${qs}` };
+});
+
+route('GET', '/api/auth/google/callback', async (req, res) => {
+  const url = new URL(req.url, APP_URL);
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state');
+  const savedState = cookies(req).hj_oauth_state;
+  if (!code || !state || state !== savedState) throw fail(400, 'Invalid Google OAuth state');
+  const origin = req.headers.host ? `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}` : APP_URL;
+  const tokRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      code,
+      client_id: process.env.GOOGLE_CLIENT_ID,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: `${origin}/api/auth/google/callback`,
+      grant_type: 'authorization_code',
+    }),
+  });
+  const tok = await tokRes.json();
+  if (!tok.access_token) throw fail(401, 'Google authentication failed');
+  const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${tok.access_token}` },
+  });
+  const info = await infoRes.json();
+  const email = String(info.email || '').trim().toLowerCase();
+  const name = String(info.name || email.split('@')[0] || 'Agent').slice(0, 80);
+  if (!email) throw fail(401, 'Google account has no email');
+
+  let user = db.prepare('SELECT * FROM users WHERE email = ? OR google_id = ?').get(email, info.sub || '');
+  const guest = currentUser(req);
+  if (!user && guest && guest.email.endsWith('@guest.homejury')) {
+    db.prepare('UPDATE users SET email = ?, name = ?, google_id = ? WHERE id = ?').run(email, name, info.sub || null, guest.id);
+    user = db.prepare('SELECT * FROM users WHERE id = ?').get(guest.id);
+  } else if (!user) {
+    const r = db.prepare('INSERT INTO users (email, name, brokerage, password_hash, google_id) VALUES (?,?,?,?,?)')
+      .run(email, name, '', 'google_oauth', info.sub || null);
+    user = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(r.lastInsertRowid));
+  } else if (!user.google_id && info.sub) {
+    db.prepare('UPDATE users SET google_id = ? WHERE id = ?').run(info.sub, user.id);
+  }
+  startSession(res, user.id);
+  return { redirect: '/app?google=1' };
 });
 
 route('POST', '/api/auth/logout', (req, res) => {
@@ -327,12 +389,12 @@ route('GET', '/api/public/trials/:shareId', (req, res, p) => {
   };
 });
 
-// billing
+// billing (Lemon Squeezy + Demo fallback)
 route('POST', '/api/billing/checkout', async (req) => {
   const u = requireUser(req);
   const b = await json(req, 10e3);
   const plan = String(b.plan || '');
-  if (!['agent', 'pro', 'brokerage'].includes(plan)) throw fail(400, 'Unknown plan');
+  if (!['agent'].includes(plan)) throw fail(400, 'Unknown plan');
   if (billing.billingLive()) return { url: await billing.createCheckout({ user: u, plan, appUrl: APP_URL }) };
   if (!DEMO_BILLING) throw fail(503, 'Billing is not configured');
   db.prepare('UPDATE users SET plan = ? WHERE id = ?').run(plan, u.id); // demo mode: instant upgrade
@@ -341,26 +403,30 @@ route('POST', '/api/billing/checkout', async (req) => {
 
 route('POST', '/api/billing/portal', async (req) => {
   const u = requireUser(req);
-  if (billing.billingLive() && u.stripe_customer_id) return { url: await billing.createPortal({ customerId: u.stripe_customer_id, appUrl: APP_URL }) };
+  if (billing.billingLive()) return { url: await billing.createPortal() };
   if (DEMO_BILLING) { db.prepare(`UPDATE users SET plan = 'free' WHERE id = ?`).run(u.id); return { url: '/app?downgraded=1', demo: true }; }
   throw fail(400, 'No active subscription');
 });
 
-route('POST', '/api/stripe/webhook', async (req) => {
+route('POST', '/api/lemonsqueezy/webhook', async (req) => {
   const raw = await readBody(req, 1e6);
-  const event = billing.verifyWebhook(raw, req.headers['stripe-signature']);
+  const event = billing.verifyWebhook(raw, req.headers['x-signature']);
   if (!event) throw fail(400, 'Bad signature');
-  const obj = event.data?.object || {};
-  if (event.type === 'checkout.session.completed') {
-    const userId = Number(obj.client_reference_id || obj.metadata?.user_id);
-    const plan = obj.metadata?.plan;
-    if (userId && PLANS[plan]) db.prepare('UPDATE users SET plan = ?, stripe_customer_id = ? WHERE id = ?').run(plan, obj.customer || null, userId);
-  } else if (event.type === 'customer.subscription.updated') {
-    const plan = obj.metadata?.plan;
-    const active = ['active', 'trialing', 'past_due'].includes(obj.status);
-    db.prepare('UPDATE users SET plan = ? WHERE stripe_customer_id = ?').run(active && PLANS[plan] ? plan : 'free', obj.customer);
-  } else if (event.type === 'customer.subscription.deleted') {
-    db.prepare(`UPDATE users SET plan = 'free' WHERE stripe_customer_id = ?`).run(obj.customer);
+  const eventName = event?.meta?.event_name;
+  const custom = event?.meta?.custom_data || {};
+  const attrs = event?.data?.attributes || {};
+  const userId = Number(custom.user_id);
+  const lsCustomerId = attrs.customer_id ? String(attrs.customer_id) : null;
+
+  if (['order_created', 'subscription_created', 'subscription_updated'].includes(eventName)) {
+    const status = String(attrs.status || 'active');
+    const active = ['active', 'on_trial', 'past_due', 'paid'].includes(status);
+    const nextPlan = active ? 'agent' : 'free';
+    if (userId) db.prepare('UPDATE users SET plan = ?, ls_customer_id = COALESCE(?, ls_customer_id) WHERE id = ?').run(nextPlan, lsCustomerId, userId);
+    else if (lsCustomerId) db.prepare('UPDATE users SET plan = ? WHERE ls_customer_id = ?').run(nextPlan, lsCustomerId);
+  } else if (['subscription_cancelled', 'subscription_expired'].includes(eventName)) {
+    if (userId) db.prepare(`UPDATE users SET plan = 'free' WHERE id = ?`).run(userId);
+    else if (lsCustomerId) db.prepare(`UPDATE users SET plan = 'free' WHERE ls_customer_id = ?`).run(lsCustomerId);
   }
   return { received: true };
 });
@@ -378,7 +444,11 @@ async function handleRequest(req, res) {
       for (const r of routes) {
         if (r.method !== req.method) continue;
         const m = r.re.exec(pathname);
-        if (m) { const out = await r.handler(req, res, m.groups || {}); return send(res, 200, out); }
+        if (m) {
+          const out = await r.handler(req, res, m.groups || {});
+          if (out?.redirect) { res.writeHead(302, { Location: out.redirect, ...SEC_HEADERS }); return res.end(); }
+          return send(res, 200, out);
+        }
       }
       return send(res, 404, { error: 'Not found' });
     }

@@ -23,3 +23,7 @@
 ## Hourly Iteration 3 (Country-Targeted High-Intent White-Hat SEO — 15 Total Guides)
 - **Target Markets**: USA (`Zillow`), UK (`Rightmove`), Canada (`Toronto/Vancouver`), Australia (`REA/Domain`), UAE (`Dubai Property Finder/Bayut`).
 - **SEO Standards**: Unique human-readable copy, `Article` JSON-LD schema, canonical links, OpenGraph tags, SVG visuals, zero spam/keyword-stuffing.
+
+## Hourly Iteration 4 (Google Sign-In + Lemon Squeezy $39/mo Integration)
+- **Google OAuth 2.0**: Added `GET /api/auth/google` and `GET /api/auth/google/callback` (zero external deps) + "Continue with Google" / "Save with Google" UI in `public/app.html` & `public/js/app.js`. Guest sessions automatically upgrade when signing in with Google.
+- **Lemon Squeezy ($39/mo Week 1 Plan)**: Replaced Stripe with Lemon Squeezy REST API checkout + `X-Signature` webhook (`/api/lemonsqueezy/webhook`) in `lib/billing.js` & `server.js`, and focused Week 1 pricing on Free ($0) + Agent ($39/mo).
