@@ -45,7 +45,7 @@ function extractCookie(res) {
   return raw.split(';')[0];
 }
 
-const env = { ...process.env, PORT: String(PORT), APP_URL: BASE, DATA_DIR: TMP_DATA };
+const env = { ...process.env, PORT: String(PORT), APP_URL: BASE, DATA_DIR: TMP_DATA, SKIP_DOTENV: '1' };
 delete env.GEMINI_API_KEY;
 delete env.GOOGLE_API_KEY;
 delete env.STRIPE_SECRET_KEY;
@@ -61,11 +61,15 @@ proc.stderr.on('data', d => { stderr += d.toString(); });
 try {
   await waitForServer(proc);
   console.log('1. Checking HTML pages & HEAD...');
-  for (const route of ['/', '/app', '/r/demo']) {
+  for (const route of ['/', '/app', '/r/demo', '/blog', '/blog/why-homes-sit-on-market-ai-buyer-jury', '/blog/how-to-justify-price-reduction-to-seller']) {
     const r = await req(route);
     assert.equal(r.status, 200, `GET ${route} should be 200`);
     assert.ok(r.data.includes('HomeJury'), `GET ${route} should render HomeJury`);
   }
+  const robots = await req('/robots.txt');
+  assert.equal(robots.status, 200, 'GET /robots.txt should be 200');
+  const sitemap = await req('/sitemap.xml');
+  assert.equal(sitemap.status, 200, 'GET /sitemap.xml should be 200');
   const head = await fetch(`${BASE}/`, { method: 'HEAD' });
   assert.equal(head.status, 200, 'HEAD / should be 200');
 

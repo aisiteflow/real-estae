@@ -5,15 +5,15 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 
-if (fs.existsSync('.env')) process.loadEnvFile('.env');
+if (fs.existsSync('.env') && process.env.SKIP_DOTENV !== '1') process.loadEnvFile('.env');
 
 const { db, PLANS, publicUser, trialsThisMonth, UPLOAD_DIR } = await import('./lib/db.js');
 const { runJury, runSimulator, crossExamine, aiEnabled } = await import('./lib/jury.js');
 const billing = await import('./lib/billing.js');
 
 const PORT = Number(process.env.PORT || 3000);
-const APP_URL = (process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
-const PUBLIC = path.resolve('public');
+const APP_URL = (process.env.APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${PORT}`)).replace(/\/$/, '');
+const PUBLIC = path.resolve(import.meta.dirname, 'public');
 const DEMO_BILLING = !billing.billingLive() && process.env.DEMO_BILLING !== 'false';
 const scrypt = promisify(crypto.scrypt);
 
@@ -359,9 +359,9 @@ route('POST', '/api/stripe/webhook', async (req) => {
 // ---------------------------------------------------------------------------
 // http server
 // ---------------------------------------------------------------------------
-const PAGES = { '/': 'index.html', '/app': 'app.html', '/pricing': 'index.html' };
+const PAGES = { '/': 'index.html', '/app': 'app.html', '/pricing': 'index.html', '/blog': 'blog/index.html', '/blog/': 'blog/index.html' };
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   const url = new URL(req.url, APP_URL);
   const pathname = decodeURIComponent(url.pathname);
   try {
@@ -377,6 +377,10 @@ const server = http.createServer(async (req, res) => {
     const isHead = req.method === 'HEAD';
     if (PAGES[pathname]) return serveFile(res, path.join(PUBLIC, PAGES[pathname]), 'no-cache', isHead);
     if (/^\/r\/[\w-]+$/.test(pathname)) return serveFile(res, path.join(PUBLIC, 'report.html'), 'no-cache', isHead);
+    if (/^\/blog\/[\w-]+$/.test(pathname)) {
+      const f = path.join(PUBLIC, `${pathname.slice(1)}.html`);
+      if (fs.existsSync(f)) return serveFile(res, f, 'public, max-age=300', isHead);
+    }
     if (pathname.startsWith('/uploads/')) {
       const f = path.resolve(UPLOAD_DIR, '.' + pathname.slice('/uploads'.length));
       if (!f.startsWith(UPLOAD_DIR)) return send(res, 403, 'Forbidden');
@@ -390,14 +394,30 @@ const server = http.createServer(async (req, res) => {
     if (status === 500) console.error(err);
     return send(res, status, { error: status === 500 ? 'Something went wrong' : err.message });
   }
+}
+
+const ready = (async () => {
+  await ensureDemo();
+  db.prepare(`DELETE FROM sessions WHERE expires_at <= datetime('now')`).run();
+})();
+
+const server = http.createServer(async (req, res) => {
+  await ready;
+  return handleRequest(req, res);
 });
 
-await ensureDemo();
-db.prepare(`DELETE FROM sessions WHERE expires_at <= datetime('now')`).run();
-server.listen(PORT, () => {
-  console.log(`\n  ⚖️  HomeJury running at ${APP_URL}`);
-  console.log(`     AI engine : ${aiEnabled() ? 'Gemini (live)' : 'Simulator (set GEMINI_API_KEY for real AI)'}`);
-  console.log(`     Billing   : ${billing.billingLive() ? 'Stripe (live)' : DEMO_BILLING ? 'Demo mode (instant upgrades)' : 'disabled'}\n`);
-});
+if (!process.env.VERCEL) {
+  await ready;
+  server.listen(PORT, () => {
+    console.log(`\n  ⚖️  HomeJury running at ${APP_URL}`);
+    console.log(`     AI engine : ${aiEnabled() ? 'Gemini (live)' : 'Simulator (set GEMINI_API_KEY for real AI)'}`);
+    console.log(`     Billing   : ${billing.billingLive() ? 'Stripe (live)' : DEMO_BILLING ? 'Demo mode (instant upgrades)' : 'disabled'}\n`);
+  });
+}
+
+export default async function handler(req, res) {
+  await ready;
+  return handleRequest(req, res);
+}
 
 export { server };
