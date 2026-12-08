@@ -258,6 +258,7 @@ async function showTrial(id) {
       <div><span class="eyebrow">Trial · ${new Date(t.createdAt.replace(' ', 'T') + 'Z').toLocaleDateString()}</span><h1>${esc(t.address)}</h1><p class="muted">${esc(t.listing.market)} · ${esc(t.listing.propertyType)} · ${money(t.price, t.listing.currency)}</p></div>
       <div style="display:flex;gap:.5rem;flex-wrap:wrap">
         <button class="btn btn-gold btn-sm" id="shareBtn">🔗 Copy seller report link</button>
+        <button class="btn btn-soft btn-sm" id="pitchBtn">✉️ Copy seller email</button>
         <a class="btn btn-soft btn-sm" href="/r/${t.shareId}" target="_blank" rel="noopener">Open report ↗</a>
         <button class="btn btn-soft btn-sm" id="rerunBtn" title="Edit the listing and run a new trial">↻ Re-run</button>
         <button class="btn btn-ghost btn-sm" id="delBtn" title="Delete trial">🗑</button>
@@ -266,6 +267,12 @@ async function showTrial(id) {
     <div id="verdict">${renderVerdict(t, { interactive: true })}</div>`;
   animateVerdict(main);
   document.getElementById('shareBtn').onclick = () => copy(shareUrl, 'Seller report link copied — send it to your seller!');
+  document.getElementById('pitchBtn').onclick = () => {
+    const v = t.verdict;
+    const topObj = v.objections[0];
+    const email = `Subject: Buyer Jury Verdict for ${t.address}\n\nHi,\n\nI ran ${t.address} through a 12-buyer market simulation to see how local buyers react before we make our next move.\n\n• Appeal Score: ${v.appeal_score}/100 (${v.stats.tours} of ${v.jurors.length} buyers would book a viewing)\n• Price Verdict: ${v.price_verdict.replace('_', ' ')} (jury-backed list price: ${money(v.suggested_price, t.listing.currency)})\n${topObj ? `• Top Buyer Hesitation: ${topObj.issue} (${topObj.jurors_affected} buyers) — ${topObj.fix}\n` : ''}\nYou can view the full 12-buyer report here:\n${shareUrl}\n\nLet me know when you have 10 minutes to review the takeaways together.`;
+    copy(email, 'Ready-to-send seller email copied!');
+  };
   document.getElementById('delBtn').onclick = async () => {
     if (!confirm('Delete this trial permanently?')) return;
     await api(`/api/trials/${t.id}`, { method: 'DELETE' });

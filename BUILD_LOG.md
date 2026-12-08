@@ -33,3 +33,7 @@
 - **New Feature**: Added interactive `All / BUY / MAYBE / PASS` juror filter pills + `Highest Offer` sort button in `public/js/render.js`.
 - **Lemon Squeezy Direct Checkout**: Wired `https://aisiteflow.lemonsqueezy.com/checkout/buy/db112446-10ed-44c3-a4c3-41d4d051716b` in `lib/billing.js` so $39/mo checkout works immediately.
 - **SEO (+2 guides, 17 total)**: Added `/blog/how-to-price-a-home-that-sat-expired-on-mls` and `/blog/best-real-estate-listing-headline-formulas`.
+
+## Hourly Iteration 6 (Scheduled Cron #1 — Seller Pitch Email + 19 Total SEO Guides)
+- **Feature**: Added 1-click **"Copy seller email"** button in `/app` trial header (`public/js/app.js`) generating a ready-to-send seller email with Appeal Score, viewing rate, top objection, and share link.
+- **SEO (+2 guides, 19 total)**: Added `/blog/uk-leasehold-epc-listing-objections-estate-agents` (UK) and `/blog/us-new-construction-vs-resale-buyer-objections` (USA) with SVG diagram, JSON-LD `Article` schema, canonical links, and sitemap update.
