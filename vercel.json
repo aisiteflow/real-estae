@@ -1,16 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
+    "server.js": {
+      "includeFiles": "public/**"
+    },
     "api/index.js": {
       "includeFiles": "public/**"
     }
-  },
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index.js" },
-    { "source": "/app", "destination": "/api/index.js" },
-    { "source": "/pricing", "destination": "/api/index.js" },
-    { "source": "/r/(.*)", "destination": "/api/index.js" },
-    { "source": "/blog", "destination": "/api/index.js" },
-    { "source": "/blog/(.*)", "destination": "/api/index.js" }
-  ]
+  }
 }
