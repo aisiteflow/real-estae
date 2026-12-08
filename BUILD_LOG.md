@@ -41,3 +41,7 @@
 ## Hourly Iteration 7 (Live Gemini v1beta Fix + Lemon Squeezy Webhook Test)
 - **Critical AI Fix**: Set `apiVersion: 'v1beta'` on `GoogleGenAI` client in `lib/jury.js` and verified live against `gemini-4-hydrogen` (`runJury` + `crossExamine` both succeeded with real Gemini AI).
 - **Webhook Verification**: Added signed `X-Signature` HMAC-SHA256 `subscription_cancelled` & `subscription_created` tests to `tests/smoke.js`.
+
+## Hourly Iteration 8 (Clean White Luxury Theme + Animations + Long-Form Editorial SEO)
+- **Complete Visual Redesign**: Converted `public/css/styles.css` to a crisp gallery-white luxury theme (`#FAFAF8` / `#FFFFFF` cards, `#0F172A` editorial slate ink, `#D97706` amber-gold, `#059669` emerald) with smooth floating courtroom animation, hover lifts, and high-contrast readability across landing, `/app`, `/blog`, and `/r/:shareId`.
+- **Long-Form SEO Content**: Upgraded flagship guides (`why-homes-sit-on-market-ai-buyer-jury.html`, `how-to-justify-price-reduction-to-seller.html`) to deep 900+ word editorial guides with light-mode SVG diagrams and copy-paste agent scripts.
