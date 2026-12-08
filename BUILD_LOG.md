@@ -37,3 +37,7 @@
 ## Hourly Iteration 6 (Scheduled Cron #1 — Seller Pitch Email + 19 Total SEO Guides)
 - **Feature**: Added 1-click **"Copy seller email"** button in `/app` trial header (`public/js/app.js`) generating a ready-to-send seller email with Appeal Score, viewing rate, top objection, and share link.
 - **SEO (+2 guides, 19 total)**: Added `/blog/uk-leasehold-epc-listing-objections-estate-agents` (UK) and `/blog/us-new-construction-vs-resale-buyer-objections` (USA) with SVG diagram, JSON-LD `Article` schema, canonical links, and sitemap update.
+
+## Hourly Iteration 7 (Live Gemini v1beta Fix + Lemon Squeezy Webhook Test)
+- **Critical AI Fix**: Set `apiVersion: 'v1beta'` on `GoogleGenAI` client in `lib/jury.js` and verified live against `gemini-4-hydrogen` (`runJury` + `crossExamine` both succeeded with real Gemini AI).
+- **Webhook Verification**: Added signed `X-Signature` HMAC-SHA256 `subscription_cancelled` & `subscription_created` tests to `tests/smoke.js`.

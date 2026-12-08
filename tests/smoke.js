@@ -1,6 +1,7 @@
 // HomeJury end-to-end smoke test (zero external dependencies)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -45,7 +46,7 @@ function extractCookie(res) {
   return raw.split(';')[0];
 }
 
-const env = { ...process.env, PORT: String(PORT), APP_URL: BASE, DATA_DIR: TMP_DATA, SKIP_DOTENV: '1', FORCE_DEMO_BILLING: '1' };
+const env = { ...process.env, PORT: String(PORT), APP_URL: BASE, DATA_DIR: TMP_DATA, SKIP_DOTENV: '1', FORCE_DEMO_BILLING: '1', LEMONSQUEEZY_WEBHOOK_SECRET: 'test-ls-secret' };
 delete env.GEMINI_API_KEY;
 delete env.GOOGLE_API_KEY;
 delete env.STRIPE_SECRET_KEY;
@@ -236,7 +237,44 @@ try {
   });
   assert.equal(t3Allowed.status, 200, 'Agent plan should allow 3rd trial');
 
-  console.log('9. Checking trial deletion...');
+  console.log('9. Checking Lemon Squeezy webhook signature + subscription lifecycle...');
+  const userId = me1.data.user.id;
+  const cancelPayload = JSON.stringify({
+    meta: { event_name: 'subscription_cancelled', custom_data: { user_id: String(userId), plan: 'agent' } },
+    data: { attributes: { status: 'cancelled', customer_id: 999 } },
+  });
+  const badSigRes = await fetch(`${BASE}/api/lemonsqueezy/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Signature': 'bad' },
+    body: cancelPayload,
+  });
+  assert.equal(badSigRes.status, 400, 'Invalid webhook signature should return 400');
+
+  const cancelSig = crypto.createHmac('sha256', 'test-ls-secret').update(cancelPayload).digest('hex');
+  const cancelRes = await fetch(`${BASE}/api/lemonsqueezy/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Signature': cancelSig },
+    body: cancelPayload,
+  });
+  assert.equal(cancelRes.status, 200);
+  const afterCancel = await req('/api/me', { cookie });
+  assert.equal(afterCancel.data.user.plan, 'free');
+
+  const activatePayload = JSON.stringify({
+    meta: { event_name: 'subscription_created', custom_data: { user_id: String(userId), plan: 'agent' } },
+    data: { attributes: { status: 'active', customer_id: 999 } },
+  });
+  const activateSig = crypto.createHmac('sha256', 'test-ls-secret').update(activatePayload).digest('hex');
+  const activateRes = await fetch(`${BASE}/api/lemonsqueezy/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Signature': activateSig },
+    body: activatePayload,
+  });
+  assert.equal(activateRes.status, 200);
+  const afterActivate = await req('/api/me', { cookie });
+  assert.equal(afterActivate.data.user.plan, 'agent');
+
+  console.log('10. Checking trial deletion...');
   const del = await req(`/api/trials/${t1.id}`, { method: 'DELETE', cookie });
   assert.equal(del.status, 200);
   const afterDel = await req(`/api/trials/${t1.id}`, { cookie });
