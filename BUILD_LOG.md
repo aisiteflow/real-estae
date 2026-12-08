@@ -11,3 +11,6 @@
 - **Vercel Web Analytics**: Added `/_vercel/insights/script.js` to `index.html`, `app.html`, `report.html`, and all blog pages.
 - **Live Gemini AI**: Configured `GEMINI_API_KEY` in local `.env` (gitignored).
 - **SEO Launch**: Added `public/robots.txt`, `public/sitemap.xml`, `public/blog/index.html`, and first 2 illustrated SEO guides (`/blog/why-homes-sit-on-market-ai-buyer-jury`, `/blog/how-to-justify-price-reduction-to-seller`).
+
+## Hourly Iteration 1
+- **SEO Content (+2 guides, 4 total)**: Added `/blog/real-estate-listing-photo-order-guide` and `/blog/fair-housing-safe-real-estate-listing-copy` with SVG diagrams, updated `public/blog/index.html` and `public/sitemap.xml`.
