@@ -27,3 +27,9 @@
 ## Hourly Iteration 4 (Google Sign-In + Lemon Squeezy $39/mo Integration)
 - **Google OAuth 2.0**: Added `GET /api/auth/google` and `GET /api/auth/google/callback` (zero external deps) + "Continue with Google" / "Save with Google" UI in `public/app.html` & `public/js/app.js`. Guest sessions automatically upgrade when signing in with Google.
 - **Lemon Squeezy ($39/mo Week 1 Plan)**: Replaced Stripe with Lemon Squeezy REST API checkout + `X-Signature` webhook (`/api/lemonsqueezy/webhook`) in `lib/billing.js` & `server.js`, and focused Week 1 pricing on Free ($0) + Agent ($39/mo).
+
+## Hourly Iteration 5 (Luxury UI/Background Overhaul, Jury Filter/Sort & 17 Total SEO Guides)
+- **UI & Background Polish**: Upgraded `public/css/styles.css` with multi-layered ambient luxury radial gradients, deeper ink navy palette, and frosted glassmorphism cards.
+- **New Feature**: Added interactive `All / BUY / MAYBE / PASS` juror filter pills + `Highest Offer` sort button in `public/js/render.js`.
+- **Lemon Squeezy Direct Checkout**: Wired `https://aisiteflow.lemonsqueezy.com/checkout/buy/db112446-10ed-44c3-a4c3-41d4d051716b` in `lib/billing.js` so $39/mo checkout works immediately.
+- **SEO (+2 guides, 17 total)**: Added `/blog/how-to-price-a-home-that-sat-expired-on-mls` and `/blog/best-real-estate-listing-headline-formulas`.

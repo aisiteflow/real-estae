@@ -45,7 +45,7 @@ function extractCookie(res) {
   return raw.split(';')[0];
 }
 
-const env = { ...process.env, PORT: String(PORT), APP_URL: BASE, DATA_DIR: TMP_DATA, SKIP_DOTENV: '1' };
+const env = { ...process.env, PORT: String(PORT), APP_URL: BASE, DATA_DIR: TMP_DATA, SKIP_DOTENV: '1', FORCE_DEMO_BILLING: '1' };
 delete env.GEMINI_API_KEY;
 delete env.GOOGLE_API_KEY;
 delete env.STRIPE_SECRET_KEY;

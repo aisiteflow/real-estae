@@ -78,9 +78,17 @@ export function renderVerdict(trial, { interactive = false, showListing = true }
     </div>
 
     <div class="card">
-      <div class="panel-title"><h3>👥 The jury <span class="muted" style="font-family:var(--sans);font-size:.9rem;font-weight:400">${v.jurors.length} simulated buyers toured this listing</span></h3>
-      ${interactive ? `<span class="chip">Tip: click “Cross-examine” to interview any buyer</span>` : ''}</div>
-      <div class="jury">${v.jurors.map((j, i) => jurorCard(j, { currency: cur, interactive, delay: i * 90 })).join('')}</div>
+      <div class="panel-title">
+        <h3>👥 The jury <span class="muted" style="font-family:var(--sans);font-size:.9rem;font-weight:400">${v.jurors.length} simulated buyers toured this listing</span></h3>
+        <div class="filter-pills">
+          <button type="button" class="filter-pill on" data-jfilter="ALL">All (${v.jurors.length})</button>
+          <button type="button" class="filter-pill" data-jfilter="BUY">BUY (${s.buy})</button>
+          <button type="button" class="filter-pill" data-jfilter="MAYBE">MAYBE (${s.maybe})</button>
+          <button type="button" class="filter-pill" data-jfilter="PASS">PASS (${s.pass})</button>
+          <button type="button" class="filter-pill" data-jsort="offer">Sort: Highest offer ↓</button>
+        </div>
+      </div>
+      <div class="jury" id="juryGrid">${v.jurors.map((j, i) => jurorCard(j, { currency: cur, interactive, delay: i * 90 })).join('')}</div>
     </div>
 
     <div class="card">
@@ -126,7 +134,7 @@ export function renderVerdict(trial, { interactive = false, showListing = true }
   </div>`;
 }
 
-// animate gauge + counters once the verdict HTML is in the DOM
+// animate gauge + counters + interactive jury filters once the verdict HTML is in the DOM
 export function animateVerdict(root) {
   requestAnimationFrame(() => {
     root.querySelectorAll('.gauge-arc').forEach(a => { a.style.strokeDashoffset = a.dataset.off; });
@@ -136,6 +144,33 @@ export function animateVerdict(root) {
       requestAnimationFrame(tick);
     });
   });
+  const grid = root.querySelector('#juryGrid');
+  if (!grid) return;
+  const cards = [...grid.children];
+  root.querySelectorAll('[data-jfilter]').forEach(btn => {
+    btn.onclick = () => {
+      root.querySelectorAll('[data-jfilter]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      const f = btn.dataset.jfilter;
+      cards.forEach(c => { c.style.display = (f === 'ALL' || c.classList.contains(f)) ? '' : 'none'; });
+    };
+  });
+  const sortBtn = root.querySelector('[data-jsort="offer"]');
+  if (sortBtn) {
+    let sorted = false;
+    sortBtn.onclick = () => {
+      sorted = !sorted;
+      sortBtn.classList.toggle('on', sorted);
+      const ordered = sorted
+        ? [...cards].sort((a, b) => offerNum(b) - offerNum(a))
+        : cards;
+      ordered.forEach(c => grid.appendChild(c));
+    };
+  }
+}
+function offerNum(card) {
+  const txt = card.querySelector('.juror-foot b')?.textContent || '0';
+  return Number(txt.replace(/[^\d.]/g, '')) || 0;
 }
 
 export function toast(msg, isError = false) {
