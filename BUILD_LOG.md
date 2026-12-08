@@ -14,3 +14,8 @@
 
 ## Hourly Iteration 1
 - **SEO Content (+2 guides, 4 total)**: Added `/blog/real-estate-listing-photo-order-guide` and `/blog/fair-housing-safe-real-estate-listing-copy` with SVG diagrams, updated `public/blog/index.html` and `public/sitemap.xml`.
+
+## Hourly Iteration 2 (SEO Blitz — 10 Total Illustrated Guides + Schema.org)
+- **6 New Illustrated SEO Guides**: Added `/blog/win-more-listing-appointments-with-buyer-data`, `/blog/home-staging-roi-what-actually-increases-sale-price`, `/blog/zillow-rightmove-first-7-days-launch-checklist`, `/blog/real-estate-objection-handling-open-house-feedback`, `/blog/how-real-estate-investors-evaluate-overpriced-listings`, and `/blog/ai-tools-for-real-estate-agents-2026-guide`.
+- **Technical SEO**: Added `SoftwareApplication` JSON-LD structured data and canonical URL on `index.html`, plus updated `public/blog/index.html` and `public/sitemap.xml` (14 indexed URLs).
+- **Schedule Restored**: Re-activated 48-hour hourly cron (`0 * * * *`).

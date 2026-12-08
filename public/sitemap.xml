@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://real-estae-tau.vercel.app/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://real-estae-tau.vercel.app/app</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
   <url><loc>https://real-estae-tau.vercel.app/blog</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
   <url><loc>https://real-estae-tau.vercel.app/r/demo</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://real-estae-tau.vercel.app/blog/why-homes-sit-on-market-ai-buyer-jury</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://real-estae-tau.vercel.app/blog/how-to-justify-price-reduction-to-seller</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://real-estae-tau.vercel.app/blog/real-estate-listing-photo-order-guide</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://real-estae-tau.vercel.app/blog/fair-housing-safe-real-estate-listing-copy</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://real-estae-tau.vercel.app/blog/win-more-listing-appointments-with-buyer-data</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://real-estae-tau.vercel.app/blog/home-staging-roi-what-actually-increases-sale-price</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://real-estae-tau.vercel.app/blog/zillow-rightmove-first-7-days-launch-checklist</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://real-estae-tau.vercel.app/blog/real-estate-objection-handling-open-house-feedback</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://real-estae-tau.vercel.app/blog/how-real-estate-investors-evaluate-overpriced-listings</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://real-estae-tau.vercel.app/blog/ai-tools-for-real-estate-agents-2026-guide</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
 </urlset>
