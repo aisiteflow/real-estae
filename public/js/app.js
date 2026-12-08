@@ -14,6 +14,10 @@ const tpl = (id) => document.getElementById(id).content.cloneNode(true);
   try {
     const [config, me] = await Promise.all([api('/api/config'), api('/api/me')]);
     state.config = config; state.user = me.user;
+    if (!state.user && !params.get('login')) {
+      const g = await api('/api/auth/guest', { method: 'POST' });
+      state.user = g.user;
+    }
   } catch (e) { root.innerHTML = `<div class="auth-wrap"><p>Could not reach the server: ${esc(e.message)}</p></div>`; return; }
   if (!state.user) return showAuth(params.get('signup') || params.get('plan') ? 'signup' : 'login');
   afterLogin();
@@ -64,7 +68,14 @@ function showAuth(mode) {
 async function showShell() {
   root.innerHTML = ''; root.appendChild(tpl('tpl-shell'));
   document.getElementById('newBtn').onclick = () => { location.hash = '#new'; };
-  document.getElementById('logoutBtn').onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); location.href = '/'; };
+  const isGuest = state.user.email?.endsWith('@guest.homejury');
+  const logoutBtn = document.getElementById('logoutBtn');
+  if (isGuest) {
+    logoutBtn.textContent = '🔐 Log in / Save account';
+    logoutBtn.onclick = () => showAuth('signup');
+  } else {
+    logoutBtn.onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); location.href = '/'; };
+  }
   document.getElementById('profileBtn').onclick = showProfile;
   renderUser();
   await loadTrials();

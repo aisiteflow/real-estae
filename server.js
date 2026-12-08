@@ -225,6 +225,15 @@ function startSession(res, userId) {
   return { user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId)) };
 }
 
+route('POST', '/api/auth/guest', (req, res) => {
+  const existing = currentUser(req);
+  if (existing) return { user: publicUser(existing) };
+  const id = crypto.randomBytes(6).toString('hex');
+  const r = db.prepare('INSERT INTO users (email, name, brokerage, password_hash) VALUES (?,?,?,?)')
+    .run(`guest_${id}@guest.homejury`, 'Guest Agent', '', 'guest');
+  return startSession(res, Number(r.lastInsertRowid));
+});
+
 route('POST', '/api/auth/logout', (req, res) => {
   const token = cookies(req).hj_session;
   if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);

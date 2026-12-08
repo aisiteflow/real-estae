@@ -88,7 +88,12 @@ try {
     assert.equal(imgRes.status, 200, `Demo photo ${photoPath} should serve 200`);
   }
 
-  console.log('3. Checking auth (signup -> me -> logout -> bad login -> good login)...');
+  console.log('3. Checking guest access & auth (guest -> signup -> me -> logout -> bad login -> good login)...');
+  const guest = await req('/api/auth/guest', { method: 'POST' });
+  assert.equal(guest.status, 200);
+  assert.ok(guest.data.user.email.endsWith('@guest.homejury'));
+  assert.ok(extractCookie(guest).startsWith('hj_session='));
+
   const email = `agent_${Date.now()}@example.com`;
   const signup = await req('/api/auth/signup', {
     method: 'POST',
