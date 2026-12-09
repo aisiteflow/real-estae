@@ -21,20 +21,33 @@
       <a href="/#pricing">Pricing</a>
     </div>
     <div class="nav-cta">
-      <a href="/app" class="btn btn-ghost btn-sm">Log in</a>
-      <a href="/app?signup=1" class="btn btn-gold btn-sm">Start free</a>
+      <a href="/app?login=1" class="btn btn-ghost btn-sm">Log in</a>
+      <a href="/app?signup=1" class="btn btn-gold btn-sm">Sign up</a>
     </div>
   </div>
 </nav>
 
 <main class="container" style="padding:4.5rem 0 6rem">
-  <div class="section-head" style="margin-bottom:3rem">
+  <div class="section-head" style="margin-bottom:2rem">
     <span class="eyebrow">HomeJury Playbooks</span>
     <h1>Sell faster by knowing what <span class="grad-text">buyers actually think</span></h1>
     <p>Visual guides for listing agents on pricing conversations, staging ROI, photo psychology, and pre-launch buyer testing.</p>
   </div>
 
-  <div class="feature-grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+  <div style="display:flex;flex-wrap:wrap;gap:.8rem;justify-content:space-between;align-items:center;margin-bottom:1.8rem">
+    <div class="filter-pills" id="blogFilters">
+      <button type="button" class="filter-pill on" data-cat="ALL">All Guides</button>
+      <button type="button" class="filter-pill" data-cat="USA">USA</button>
+      <button type="button" class="filter-pill" data-cat="UK">UK</button>
+      <button type="button" class="filter-pill" data-cat="CANADA">Canada</button>
+      <button type="button" class="filter-pill" data-cat="AUSTRALIA">Australia</button>
+      <button type="button" class="filter-pill" data-cat="DUBAI">Dubai</button>
+      <button type="button" class="filter-pill" data-cat="STRATEGY">Strategy &amp; Copy</button>
+    </div>
+    <input class="input" id="blogSearch" type="search" placeholder="Search guides (e.g. Zillow, staging, price)…" style="max-width:300px">
+  </div>
+
+  <div class="feature-grid" id="blogGrid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
     <a class="card feature" href="/blog/how-homejury-works-complete-walkthrough" style="display:flex;flex-direction:column;gap:.8rem;border-color:#D97706">
       <span class="badge bg-MAYBE" style="align-self:flex-start">COMPLETE WALKTHROUGH</span>
       <h3>How HomeJury Works (And What It Doesn't Do): Full Guide With Screenshots</h3>
@@ -197,6 +210,30 @@
     <span><a href="/r/demo">Sample report</a> · <a href="/#pricing">Pricing</a> · <a href="/app?signup=1">Start free</a></span>
   </div>
 </footer>
+<script>
+(() => {
+  const grid = document.getElementById('blogGrid');
+  const cards = [...grid.children];
+  const search = document.getElementById('blogSearch');
+  let cat = 'ALL';
+  function apply() {
+    const q = search.value.trim().toLowerCase();
+    cards.forEach(c => {
+      const txt = c.textContent.toLowerCase();
+      const badge = (c.querySelector('.badge')?.textContent || '').toUpperCase();
+      const catOk = cat === 'ALL' || (cat === 'STRATEGY' ? !/USA|UK|CANADA|AUSTRALIA|DUBAI/.test(badge) : badge.includes(cat) || txt.includes(cat.toLowerCase()));
+      const qOk = !q || txt.includes(q);
+      c.style.display = catOk && qOk ? 'flex' : 'none';
+    });
+  }
+  document.querySelectorAll('#blogFilters [data-cat]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#blogFilters [data-cat]').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); cat = b.dataset.cat; apply();
+  });
+  search.addEventListener('input', apply);
+})();
+</script>
+<script src="/js/nav.js" defer></script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
 </body>

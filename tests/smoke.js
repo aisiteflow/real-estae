@@ -62,11 +62,16 @@ proc.stderr.on('data', d => { stderr += d.toString(); });
 try {
   await waitForServer(proc);
   console.log('1. Checking HTML pages & HEAD...');
-  for (const route of ['/', '/app', '/r/demo', '/blog', '/blog/why-homes-sit-on-market-ai-buyer-jury', '/blog/how-to-justify-price-reduction-to-seller']) {
+  for (const route of ['/', '/app', '/r/demo', '/blog', '/privacy', '/blog/why-homes-sit-on-market-ai-buyer-jury', '/blog/how-to-justify-price-reduction-to-seller']) {
     const r = await req(route);
     assert.equal(r.status, 200, `GET ${route} should be 200`);
     assert.ok(r.data.includes('HomeJury'), `GET ${route} should render HomeJury`);
+    if (['/', '/blog', '/privacy'].includes(route)) {
+      assert.ok(r.data.includes('/js/nav.js'), `${route} should include /js/nav.js`);
+    }
   }
+  const navJs = await req('/js/nav.js');
+  assert.equal(navJs.status, 200, 'GET /js/nav.js should be 200');
   const robots = await req('/robots.txt');
   assert.equal(robots.status, 200, 'GET /robots.txt should be 200');
   const sitemap = await req('/sitemap.xml');
@@ -74,9 +79,10 @@ try {
   const head = await fetch(`${BASE}/`, { method: 'HEAD' });
   assert.equal(head.status, 200, 'HEAD / should be 200');
 
-  console.log('2. Checking /api/config & demo report...');
+  console.log('2. Checking /api/config, Cache-Control: no-store & demo report...');
   const cfg = await req('/api/config');
   assert.equal(cfg.status, 200);
+  assert.equal(cfg.headers.get('cache-control'), 'no-store');
   assert.equal(cfg.data.demoBilling, true);
   assert.equal(cfg.data.plans.length, 2);
 
@@ -89,9 +95,11 @@ try {
     assert.equal(imgRes.status, 200, `Demo photo ${photoPath} should serve 200`);
   }
 
-  console.log('3. Checking auth requirement (401 unauthenticated), username signup/login & email auth...');
+  console.log('3. Checking auth requirement (401 unauthenticated, 404 guest removed), username signup/login & email auth...');
   const unauthTrials = await req('/api/trials');
   assert.equal(unauthTrials.status, 401, 'Unauthenticated /api/trials should require login (401)');
+  const guestRemoved = await req('/api/auth/guest', { method: 'POST' });
+  assert.equal(guestRemoved.status, 404, 'Guest endpoint should be removed (404)');
 
   const uname = `agent_${Date.now()}`;
   const uSignup = await req('/api/auth/signup', {
@@ -100,6 +108,8 @@ try {
   });
   assert.equal(uSignup.status, 200);
   assert.equal(uSignup.data.user.username, uname);
+  assert.equal(uSignup.data.user.contactEmail, '', 'Internal @user.homejury email should not expose as contactEmail');
+  const uCookie = extractCookie(uSignup);
 
   const dupUser = await req('/api/auth/signup', {
     method: 'POST',
@@ -113,6 +123,27 @@ try {
   });
   assert.equal(uLogin.status, 200);
 
+  // Verify username trial hides internal @user.homejury email until contactEmail is saved
+  const uTrial = await req('/api/trials', {
+    method: 'POST',
+    cookie: uCookie,
+    body: { listing: { address: '77 Maple Ave', market: 'London, UK', propertyType: 'Flat', price: 450000, currency: 'GBP', beds: 2, baths: 1, description: 'Bright flat.' }, photos: [] },
+  });
+  assert.equal(uTrial.status, 200);
+  const uPubBefore = await req(`/api/public/trials/${uTrial.data.trial.shareId}`);
+  assert.equal(uPubBefore.data.agent.email, '', 'Public report must not leak @user.homejury');
+
+  const uProf = await req('/api/me', {
+    method: 'POST',
+    cookie: uCookie,
+    body: { name: 'Ali Khan', brokerage: 'Khan Homes', contactEmail: 'ali@khanhomes.com' },
+  });
+  assert.equal(uProf.status, 200);
+  assert.equal(uProf.data.user.contactEmail, 'ali@khanhomes.com');
+  assert.ok(extractCookie(uProf).startsWith('hj_session='), 'POST /api/me should refresh signed session cookie');
+  const uPubAfter = await req(`/api/public/trials/${uTrial.data.trial.shareId}`);
+  assert.equal(uPubAfter.data.agent.email, 'ali@khanhomes.com');
+
   const email = `agent_${Date.now()}@example.com`;
   const signup = await req('/api/auth/signup', {
     method: 'POST',
@@ -125,6 +156,7 @@ try {
 
   const me1 = await req('/api/me', { cookie });
   assert.equal(me1.status, 200);
+  assert.equal(me1.headers.get('cache-control'), 'no-store');
   assert.equal(me1.data.user.email, email);
 
   const logout = await req('/api/auth/logout', { method: 'POST', cookie });
@@ -191,6 +223,34 @@ try {
   const upImg = await fetch(`${BASE}${t1.photos[0]}`);
   assert.equal(upImg.status, 200);
   assert.ok((upImg.headers.get('content-type') || '').includes('image/png'));
+
+  // Simulate Vercel /tmp disk loss and verify SQLite photos_data fallback still serves 200!
+  fs.rmSync(path.join(TMP_DATA, 'uploads', t1.id), { recursive: true, force: true });
+  const upImgFallback = await fetch(`${BASE}${t1.photos[0]}`);
+  assert.equal(upImgFallback.status, 200, 'Photo should still serve from SQLite photos_data after disk loss');
+  assert.ok((upImgFallback.headers.get('content-type') || '').includes('image/png'));
+
+  // Check client vault restore endpoint (/api/trials/restore)
+  const restoredId = crypto.randomUUID();
+  const restoredShare = crypto.randomBytes(6).toString('base64url');
+  const restoreRes = await req('/api/trials/restore', {
+    method: 'POST',
+    cookie,
+    body: {
+      trials: [{
+        id: restoredId, shareId: restoredShare, address: '99 Restored Way', price: 500000,
+        listing: sampleListing, verdict: t1.verdict, engine: 'simulator', photoCount: 1, photosData: [TINY_PNG],
+      }],
+    },
+  });
+  assert.equal(restoreRes.status, 200);
+  assert.equal(restoreRes.data.restored, 1);
+  const restoredDetail = await req(`/api/trials/${restoredId}`, { cookie });
+  assert.equal(restoredDetail.status, 200);
+  const restoredPub = await req(`/api/public/trials/${restoredShare}`);
+  assert.equal(restoredPub.status, 200);
+  const delRestored = await req(`/api/trials/${restoredId}`, { method: 'DELETE', cookie });
+  assert.equal(delRestored.status, 200);
 
   console.log('6. Checking trial listing, detail, and public share report...');
   const listRes = await req('/api/trials', { cookie });

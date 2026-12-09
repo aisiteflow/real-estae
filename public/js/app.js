@@ -1,11 +1,69 @@
 // HomeJury app (dashboard)
-import { api, esc, money, compact, toast, renderVerdict, animateVerdict, scoreClass } from './render.js';
+import { api, esc, money, toast, renderVerdict, animateVerdict, scoreClass } from './render.js';
 
 const root = document.getElementById('root');
 const params = new URLSearchParams(location.search);
 const state = { config: null, user: null, trials: [], current: null, photos: [] };
+const DRAFT_KEY = 'hj_draft_v1';
+
+const PRESETS = {
+  us: {
+    address: '18 Kensington Gardens, Austin, TX', market: 'Austin, Texas, USA', propertyType: 'Detached house',
+    price: 725000, currency: 'USD', yearBuilt: 2002, beds: 4, baths: 3, size: 2540, sizeUnit: 'sqft', monthlyFees: 75,
+    comps: '3 comparable 4-bed homes sold nearby for $685k, $695k and $710k in the last 90 days',
+    description: 'Bright open-concept 4 bed, 3 bath family home in a walkable neighborhood near top schools and parks. Recently renovated kitchen with quartz island, dedicated home office, two-car garage and a large shaded backyard deck. Upstairs guest bathroom is original condition and ready for cosmetic TLC.',
+  },
+  uk: {
+    address: '14 Elmwood Mews, Clapham, London', market: 'London, United Kingdom', propertyType: 'Condo / Apartment',
+    price: 575000, currency: 'GBP', yearBuilt: 1998, beds: 2, baths: 2, size: 88, sizeUnit: 'sqm', monthlyFees: 210,
+    comps: 'Similar 2-bed leasehold flats on the street sold for £550k and £565k recently',
+    description: 'Light-filled 2 bedroom, 2 bathroom top-floor flat within a 6-minute walk of the Tube. New open-plan kitchen, private south-facing balcony, 118 years remaining on lease, EPC rating B. Third-floor walk-up with no lift.',
+  },
+  ae: {
+    address: 'Marina Gate Tower 2, Unit 2404', market: 'Dubai Marina, Dubai, UAE', propertyType: 'Condo / Apartment',
+    price: 2650000, currency: 'AED', yearBuilt: 2019, beds: 2, baths: 2.5, size: 1420, sizeUnit: 'sqft', monthlyFees: 2100,
+    comps: 'Comparable 2-bed Marina view units traded at AED 2.45M and AED 2.58M',
+    description: 'Full Marina view 2-bedroom apartment with floor-to-ceiling windows, modern open kitchen, gym/infinity pool access, and 1 covered parking bay. Currently vacant and ready for end-users or high-yield holiday lets.',
+  },
+};
 
 const tpl = (id) => document.getElementById(id).content.cloneNode(true);
+
+// ---------------------------------------------------------------------------
+// client vault (protects trials across Vercel serverless /tmp cold starts)
+// ---------------------------------------------------------------------------
+function vaultKey() { return `hj_vault_v1_${state.user?.email || 'anon'}`; }
+function readVault() {
+  try { return JSON.parse(localStorage.getItem(vaultKey()) || '[]'); } catch { return []; }
+}
+function writeVault(items) {
+  let list = items.slice(0, 20);
+  try {
+    let raw = JSON.stringify(list);
+    if (raw.length > 3_500_000) {
+      list = list.map((t, idx) => idx > 2 ? { ...t, photosData: [] } : t);
+      raw = JSON.stringify(list);
+    }
+    localStorage.setItem(vaultKey(), raw);
+  } catch {
+    try { localStorage.setItem(vaultKey(), JSON.stringify(list.slice(0, 10).map(t => ({ ...t, photosData: [] })))); } catch {}
+  }
+}
+function saveToVault(trial, inlinePhotos = null) {
+  if (!trial?.id) return;
+  const list = readVault().filter(x => x.id !== trial.id);
+  const existing = readVault().find(x => x.id === trial.id);
+  list.unshift({
+    id: trial.id, shareId: trial.shareId, address: trial.address, price: trial.price,
+    listing: trial.listing, verdict: trial.verdict, engine: trial.engine, createdAt: trial.createdAt,
+    photoCount: trial.photos?.length || 0,
+    photosData: inlinePhotos || existing?.photosData || [],
+  });
+  writeVault(list);
+}
+function removeFromVault(id) {
+  writeVault(readVault().filter(x => x.id !== id));
+}
 
 // ---------------------------------------------------------------------------
 // boot
@@ -21,16 +79,16 @@ const tpl = (id) => document.getElementById(id).content.cloneNode(true);
 
 async function afterLogin() {
   const plan = params.get('plan');
-  if (plan && ['agent', 'pro', 'brokerage'].includes(plan) && state.user.plan !== plan) {
+  if (plan && ['agent'].includes(plan) && state.user.plan !== plan) {
     history.replaceState(null, '', '/app');
     return checkout(plan);
   }
-  const googleErr = params.get('google_err');
-  if (googleErr) history.replaceState(null, '', '/app');
+  if (params.get('login') || params.get('signup')) history.replaceState(null, '', '/app');
+  if (params.get('google_err')) { toast(params.get('google_err'), true); history.replaceState(null, '', '/app'); }
   if (params.get('google')) { toast('Signed in with Google — your trials are saved!'); history.replaceState(null, '', '/app'); }
   if (params.get('upgraded')) { toast(`🎉 You're on the ${state.user.planName} plan. Court is in session!`); history.replaceState(null, '', '/app'); }
   if (params.get('downgraded')) { toast('Subscription cancelled — you are back on Free.'); history.replaceState(null, '', '/app'); }
-  showShell(googleErr);
+  showShell();
 }
 
 // ---------------------------------------------------------------------------
@@ -39,17 +97,33 @@ async function afterLogin() {
 function showAuth(mode, errMsg = '') {
   root.innerHTML = ''; root.appendChild(tpl('tpl-auth'));
   const errEl = document.getElementById('authErr');
-  if (errEl && errMsg) { errEl.textContent = errMsg; errEl.style.display = 'block'; }
+  const setErr = (msg) => {
+    if (!errEl) return;
+    errEl.textContent = msg || '';
+    errEl.style.display = msg ? 'block' : 'none';
+  };
+  setErr(errMsg);
+
   const gBox = document.getElementById('googleBox');
   if (gBox) {
     gBox.innerHTML = `<a href="/api/auth/google" class="btn btn-soft" style="width:100%"><span style="font-weight:800;color:#4285F4">G</span> Continue with Google</a><div class="dim center" style="font-size:.78rem;margin-top:.8rem">or use a username</div>`;
   }
   const form = document.getElementById('authForm');
+  const pwToggle = document.getElementById('pwToggle');
+  if (pwToggle) {
+    pwToggle.onclick = () => {
+      const isPw = form.password.type === 'password';
+      form.password.type = isPw ? 'text' : 'password';
+      pwToggle.textContent = isPw ? '🙈' : '👁';
+    };
+  }
   const setMode = (m) => {
     mode = m;
+    setErr('');
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === m));
     document.querySelectorAll('.su').forEach(el => el.style.display = m === 'signup' ? '' : 'none');
-    document.querySelectorAll('.li-hint').forEach(el => el.style.display = m === 'signup' ? '' : 'none');
+    document.getElementById('userLabel').textContent = m === 'signup' ? 'Choose a unique username *' : 'Username or email';
+    form.username.placeholder = m === 'signup' ? 'e.g. jane_parker' : 'username or email';
     document.getElementById('authBtn').textContent = m === 'signup' ? 'Create Account' : 'Log in';
     document.getElementById('authTitle').textContent = m === 'signup' ? 'Create your account' : 'Welcome back';
     document.getElementById('authSub').textContent = m === 'signup' ? 'Pick a unique username & password, or continue with Google.' : 'Log in with your username & password, or Google.';
@@ -59,12 +133,13 @@ function showAuth(mode, errMsg = '') {
   setMode(mode);
   form.onsubmit = async (e) => {
     e.preventDefault();
+    setErr('');
     const btn = document.getElementById('authBtn'); btn.disabled = true;
     try {
       const body = Object.fromEntries(new FormData(form));
       const { user } = await api(`/api/auth/${mode}`, { method: 'POST', body });
       state.user = user; afterLogin();
-    } catch (err) { toast(err.message, true); btn.disabled = false; }
+    } catch (err) { setErr(err.message); toast(err.message, true); btn.disabled = false; }
   };
 }
 
@@ -74,14 +149,30 @@ function showAuth(mode, errMsg = '') {
 async function showShell() {
   root.innerHTML = ''; root.appendChild(tpl('tpl-shell'));
   document.getElementById('newBtn').onclick = () => { location.hash = '#new'; };
-  const logoutBtn = document.getElementById('logoutBtn');
-  logoutBtn.textContent = '↩ Log out';
-  logoutBtn.onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); location.href = '/'; };
+  document.getElementById('logoutBtn').onclick = confirmLogout;
   document.getElementById('profileBtn').onclick = showProfile;
+  const search = document.getElementById('trialSearch');
+  search.oninput = () => renderTrialList(search.value);
   renderUser();
   await loadTrials();
   if (!state.routed) { addEventListener('hashchange', route); state.routed = true; }
   route();
+}
+
+function confirmLogout() {
+  const m = modal(`
+    <h2 style="margin-bottom:.5rem">Log out of HomeJury?</h2>
+    <p class="muted" style="margin-bottom:1.5rem">Signed in as <b>${esc(state.user.name)}</b>. Your saved trials will be waiting when you return.</p>
+    <div style="display:flex;gap:.75rem;justify-content:flex-end;flex-wrap:wrap">
+      <button type="button" class="btn btn-gold" id="stayBtn">Stay logged in</button>
+      <button type="button" class="btn btn-ghost" id="yesLogoutBtn" style="color:var(--pass);border-color:#FECDD3">Yes, log out</button>
+    </div>`);
+  m.querySelector('.modal').style.width = 'min(460px,100%)';
+  m.querySelector('#stayBtn').onclick = () => m.remove();
+  m.querySelector('#yesLogoutBtn').onclick = async () => {
+    await api('/api/auth/logout', { method: 'POST' });
+    location.href = '/';
+  };
 }
 
 function renderUser() {
@@ -96,17 +187,35 @@ function renderUser() {
 }
 
 async function loadTrials() {
-  const { trials } = await api('/api/trials');
+  let { trials } = await api('/api/trials');
+  const vault = readVault();
+  const serverIds = new Set(trials.map(t => t.id));
+  const missing = vault.filter(v => !serverIds.has(v.id));
+  if (missing.length) {
+    try {
+      const r = await api('/api/trials/restore', { method: 'POST', body: { trials: missing } });
+      if (r.restored > 0) trials = (await api('/api/trials')).trials;
+    } catch { /* ignore restore errors */ }
+  }
   state.trials = trials;
+  const search = document.getElementById('trialSearch');
+  if (search) search.style.display = trials.length >= 3 ? '' : 'none';
+  renderTrialList(search ? search.value : '');
+}
+
+function renderTrialList(filter = '') {
+  const q = filter.trim().toLowerCase();
+  const filtered = q ? state.trials.filter(t => t.address.toLowerCase().includes(q)) : state.trials;
   const list = document.getElementById('trialList');
-  list.innerHTML = trials.length ? trials.map(t => `
+  list.innerHTML = filtered.length ? filtered.map(t => `
     <div class="side-item" data-id="${t.id}">
       <span class="addr">${esc(t.address)}</span>
       <span class="score-pill ${scoreClass(t.appeal)}">${t.appeal}</span>
-    </div>`).join('') : '<div class="dim" style="font-size:.85rem;padding:.4rem .75rem">No trials yet.</div>';
+    </div>`).join('') : `<div class="dim" style="font-size:.85rem;padding:.4rem .75rem">${q ? 'No matching trials.' : 'No trials yet.'}</div>`;
   list.querySelectorAll('[data-id]').forEach(el => el.onclick = () => { location.hash = `#trial/${el.dataset.id}`; });
   highlight();
 }
+
 function highlight() {
   const id = location.hash.startsWith('#trial/') ? location.hash.slice(7) : null;
   document.querySelectorAll('#trialList [data-id]').forEach(el => el.classList.toggle('active', el.dataset.id === id));
@@ -131,6 +240,26 @@ function showNew() {
   const u = state.user;
   document.getElementById('quotaNote').textContent = u.trialsLimit >= 9999 ? 'Unlimited trials on your plan.' : `${u.trialsLeft} of ${u.trialsLimit} trials left this month.`;
 
+  const form = document.getElementById('trialForm');
+  const updatePricePreview = () => {
+    const raw = Number(String(form.price.value || '').replace(/[^\d.]/g, ''));
+    document.getElementById('pricePreview').textContent = raw > 0 ? money(raw, form.currency.value) : '';
+  };
+  const saveDraft = () => {
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(Object.fromEntries(new FormData(form)))); } catch {}
+    updatePricePreview();
+  };
+  form.addEventListener('input', saveDraft);
+  form.currency.addEventListener('change', saveDraft);
+
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+    if (draft) {
+      for (const [k, v] of Object.entries(draft)) if (form.elements[k] && v !== '') form.elements[k].value = v;
+    }
+  } catch {}
+  updatePricePreview();
+
   const drop = document.getElementById('drop'), fileIn = document.getElementById('fileIn');
   drop.onclick = () => fileIn.click();
   fileIn.onchange = () => addFiles(fileIn.files);
@@ -138,22 +267,19 @@ function showNew() {
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); };
 
-  document.getElementById('sampleBtn').onclick = () => prefill({
-    address: '18 Kensington Gardens, Austin, TX',
-    market: 'Austin, Texas, USA',
-    propertyType: 'Detached house',
-    price: 725000,
-    currency: 'USD',
-    yearBuilt: 2002,
-    beds: 4,
-    baths: 3,
-    size: 2540,
-    sizeUnit: 'sqft',
-    monthlyFees: 75,
-    comps: '3 comparable 4-bed homes sold nearby for $685k, $695k and $710k in the last 90 days',
-    description: 'Bright open-concept 4 bed, 3 bath family home in a walkable neighborhood near top schools and parks. Recently renovated kitchen with quartz island, dedicated home office, two-car garage and a large shaded backyard deck. Upstairs guest bathroom is original condition and ready for cosmetic TLC.',
-  }, 'Sample listing loaded — add photos or hit Summon the jury!');
-  document.getElementById('trialForm').onsubmit = submitTrial;
+  main.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
+    prefill(PRESETS[b.dataset.preset], 'Preset loaded — add photos or click Summon the jury!');
+    saveDraft();
+  });
+  document.getElementById('clearDraftBtn').onclick = () => {
+    form.reset();
+    state.photos = [];
+    renderThumbs();
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
+    updatePricePreview();
+    toast('Form cleared');
+  };
+  form.onsubmit = submitTrial;
 }
 
 async function addFiles(files) {
@@ -166,8 +292,20 @@ async function addFiles(files) {
 }
 function renderThumbs() {
   const el = document.getElementById('thumbs');
-  el.innerHTML = state.photos.map((p, i) => `<div class="thumb"><img src="${p}" alt=""><span>${i === 0 ? 'HERO' : i + 1}</span><button type="button" data-rm="${i}" aria-label="Remove">✕</button></div>`).join('');
+  el.innerHTML = state.photos.map((p, i) => `
+    <div class="thumb">
+      <img src="${p}" alt="">
+      <span>${i === 0 ? 'HERO' : i + 1}</span>
+      <button type="button" class="rm" data-rm="${i}" aria-label="Remove">✕</button>
+      ${i > 0 ? `<button type="button" class="mkhero" data-hero="${i}" title="Move to Hero slot">★ Hero</button>` : ''}
+    </div>`).join('');
   el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { state.photos.splice(+b.dataset.rm, 1); renderThumbs(); });
+  el.querySelectorAll('[data-hero]').forEach(b => b.onclick = () => {
+    const idx = +b.dataset.hero;
+    const [picked] = state.photos.splice(idx, 1);
+    state.photos.unshift(picked);
+    renderThumbs();
+  });
 }
 function resize(file, max = 1280) {
   return new Promise((resolve, reject) => {
@@ -191,6 +329,8 @@ async function submitTrial(e) {
   const overlay = deliberation(listing);
   try {
     const { trial } = await api('/api/trials', { method: 'POST', body: { listing, photos: state.photos } });
+    saveToVault(trial, state.photos);
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
     await overlay.finish(trial);
     const me = await api('/api/me'); state.user = me.user; renderUser();
     await loadTrials();
@@ -245,6 +385,7 @@ async function showTrial(id) {
     catch (err) { main.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
   }
   const t = state.current;
+  saveToVault(t);
   const shareUrl = `${location.origin}/r/${t.shareId}`;
   const prev = state.trials.find(x => x.id !== t.id && x.address.trim().toLowerCase() === t.address.trim().toLowerCase());
   const delta = prev ? t.verdict.appeal_score - prev.appeal : 0;
@@ -271,25 +412,48 @@ async function showTrial(id) {
     const email = `Subject: Buyer Jury Verdict for ${t.address}\n\nHi,\n\nI ran ${t.address} through a 12-buyer market simulation to see how local buyers react before we make our next move.\n\n• Appeal Score: ${v.appeal_score}/100 (${v.stats.tours} of ${v.jurors.length} buyers would book a viewing)\n• Price Verdict: ${v.price_verdict.replace('_', ' ')} (jury-backed list price: ${money(v.suggested_price, t.listing.currency)})\n${topObj ? `• Top Buyer Hesitation: ${topObj.issue} (${topObj.jurors_affected} buyers) — ${topObj.fix}\n` : ''}\nYou can view the full 12-buyer report here:\n${shareUrl}\n\nLet me know when you have 10 minutes to review the takeaways together.`;
     copy(email, 'Ready-to-send seller email copied!');
   };
-  document.getElementById('delBtn').onclick = async () => {
-    if (!confirm('Delete this trial permanently?')) return;
-    await api(`/api/trials/${t.id}`, { method: 'DELETE' });
-    state.current = null; await loadTrials(); location.hash = state.trials.length ? `#trial/${state.trials[0].id}` : '#new';
-  };
+  document.getElementById('delBtn').onclick = () => confirmDelete(t);
   document.getElementById('rerunBtn').onclick = () => { location.hash = '#new'; setTimeout(() => prefill(t.listing), 50); };
   main.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => openDrawer(+b.dataset.ask));
   main.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(document.getElementById(b.dataset.copy).innerText, 'Copied to clipboard'));
 }
 
+function confirmDelete(t) {
+  const m = modal(`
+    <h2 style="margin-bottom:.5rem">Delete this trial?</h2>
+    <p class="muted" style="margin-bottom:1.5rem">This permanently deletes the verdict and shared link for <b>${esc(t.address)}</b>.</p>
+    <div style="display:flex;gap:.75rem;justify-content:flex-end;flex-wrap:wrap">
+      <button type="button" class="btn btn-soft" id="cancelDelBtn">Cancel</button>
+      <button type="button" class="btn btn-ghost" id="confirmDelBtn" style="color:var(--pass);border-color:#FECDD3">Delete trial</button>
+    </div>`);
+  m.querySelector('.modal').style.width = 'min(460px,100%)';
+  m.querySelector('#cancelDelBtn').onclick = () => m.remove();
+  m.querySelector('#confirmDelBtn').onclick = async () => {
+    m.remove();
+    await api(`/api/trials/${t.id}`, { method: 'DELETE' });
+    removeFromVault(t.id);
+    state.current = null;
+    await loadTrials();
+    location.hash = state.trials.length ? `#trial/${state.trials[0].id}` : '#new';
+  };
+}
+
 function prefill(l, msg = 'Listing loaded — make your changes, add photos and re-run the trial.') {
   const f = document.getElementById('trialForm'); if (!f) return;
   for (const [k, v] of Object.entries(l)) if (f.elements[k] && v !== null && v !== undefined && v !== 0) f.elements[k].value = v;
+  f.dispatchEvent(new Event('input'));
   toast(msg);
 }
 
 async function copy(text, msg) {
   try { await navigator.clipboard.writeText(text); toast(msg); }
-  catch { prompt('Copy this:', text); }
+  catch {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast(msg); } catch { toast('Could not copy automatically', true); }
+    ta.remove();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -384,11 +548,12 @@ function showProfile() {
   const u = state.user;
   const m = modal(`
     <h2 style="margin-bottom:.4rem">Your profile</h2>
-    <p class="muted" style="margin-bottom:1.4rem">Your name and brokerage appear on every seller report you share.</p>
+    <p class="muted" style="margin-bottom:1.4rem">Your name, brokerage, and optional contact email appear on every seller report you share.</p>
     <form class="row" id="profForm" style="max-width:480px">
-      <div class="field"><label>Name</label><input class="input" name="name" value="${esc(u.name)}"></div>
+      ${u.username ? `<div class="field"><label>Username</label><input class="input" value="@${esc(u.username)}" disabled></div>` : ''}
+      <div class="field"><label>Full name</label><input class="input" name="name" value="${esc(u.name)}"></div>
       <div class="field"><label>Brokerage</label><input class="input" name="brokerage" value="${esc(u.brokerage)}"></div>
-      <div class="field"><label>Email</label><input class="input" value="${esc(u.email)}" disabled></div>
+      <div class="field"><label>Public contact email <span class="dim">(optional — shown on seller reports)</span></label><input class="input" name="contactEmail" type="email" value="${esc(u.contactEmail || '')}" placeholder="you@brokerage.com"></div>
       <button class="btn btn-gold">Save</button>
     </form>`);
   m.querySelector('.modal').style.width = 'min(560px,100%)';

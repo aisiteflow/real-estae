@@ -78,3 +78,10 @@
 ## Hourly Iteration 16 (Strict Auth Required — Removed Guest Mode)
 - **Removed Guest Mode**: Removed auto-guest login and guest escape button; unauthenticated `/app` visitors now see the clean **Log in / Sign up** screen with **Continue with Google** + **Username & Password**.
 - **Clean Navbar**: Simplified landing navbar to `Log in` (`/app?login=1`) and `Sign up` (`/app?signup=1`), with Google Sign-In inside the auth card.
+
+## Hourly Iteration 17 (Full Auth, Serverless Persistence & UX Overhaul)
+- **Global Navbar Auth Sync**: Added `public/js/nav.js` across `index.html`, `privacy.html`, and all 23 `/blog/*.html` pages so returning to Home or Blog keeps showing `👤 Name` + `Dashboard →` instead of `Log in / Sign up`.
+- **Safe Logout & Delete Modals**: Added confirmation modals for `Log out` and `Delete trial`, visually separated `Log out` in the sidebar, and added a `🏠 Home` link.
+- **Vercel Serverless Persistence**: Added `Cache-Control: no-store` on all `/api/*` responses, refreshed signed `hj_session` cookies on profile/billing updates, persisted trial photos in SQLite (`photos_data`) via `/api/trials-photo/:id/:num`, and added client vault auto-restore (`POST /api/trials/restore`).
+- **Privacy & Profile Polish**: Prevented internal `@user.homejury` emails from leaking in profile or public seller reports; added optional `Public contact email`.
+- **Auth & Courtroom UX**: Added password show/hide (`👁`) toggle, dynamic username labels, 3 global sample presets (`US Home`, `UK Flat`, `Dubai Condo`), `sessionStorage` draft auto-save, live formatted price preview, 1-click `★ Hero` photo reordering, sidebar trial search, and blog search/market filter pills.

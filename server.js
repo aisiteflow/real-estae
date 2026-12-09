@@ -24,7 +24,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=u
 
 function send(res, status, body, headers = {}) {
   const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
-  res.writeHead(status, { 'Content-Type': isObj ? 'application/json' : 'text/plain', ...SEC_HEADERS, ...headers });
+  res.writeHead(status, { 'Content-Type': isObj ? 'application/json' : 'text/plain', 'Cache-Control': 'no-store', ...SEC_HEADERS, ...headers });
   res.end(isObj ? JSON.stringify(body) : body);
 }
 const SEC_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN' };
@@ -69,7 +69,7 @@ const SESSION_SECRET = () => process.env.SESSION_SECRET || process.env.GOOGLE_CL
 
 function signSession(u, token) {
   const payload = Buffer.from(JSON.stringify({
-    t: token, id: u.id, email: u.email, username: u.username || '', name: u.name, brokerage: u.brokerage || '', plan: u.plan || 'free',
+    t: token, id: u.id, email: u.email, contactEmail: u.contact_email || '', username: u.username || '', name: u.name, brokerage: u.brokerage || '', plan: u.plan || 'free',
     exp: Date.now() + 30 * 86400 * 1000,
   })).toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET()).update(payload).digest('base64url');
@@ -103,11 +103,21 @@ function currentUser(req) {
   let u = db.prepare('SELECT * FROM users WHERE email = ?').get(signed.email);
   if (u && !process.env.VERCEL) return null; // locally, missing session row means logged out
   if (!u) {
-    const r = db.prepare('INSERT INTO users (email, username, name, brokerage, password_hash, plan) VALUES (?,?,?,?,?,?)')
-      .run(signed.email, signed.username || null, signed.name || 'Agent', signed.brokerage || '', 'oauth_restored', signed.plan || 'free');
+    const r = db.prepare('INSERT INTO users (email, username, name, brokerage, contact_email, password_hash, plan) VALUES (?,?,?,?,?,?,?)')
+      .run(signed.email, signed.username || null, signed.name || 'Agent', signed.brokerage || '', signed.contactEmail || '', 'oauth_restored', signed.plan || 'free');
     u = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(r.lastInsertRowid));
   }
   db.prepare(`INSERT OR IGNORE INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))`).run(token, u.id);
+  return u;
+}
+
+function refreshSession(req, res, userId) {
+  const raw = cookies(req).hj_session;
+  const signed = verifySignedSession(raw);
+  const token = signed ? signed.t : crypto.randomBytes(32).toString('base64url');
+  db.prepare(`INSERT OR IGNORE INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))`).run(token, userId);
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  res.setHeader('Set-Cookie', sessionCookie(signSession(u, token), 30 * 86400));
   return u;
 }
 
@@ -182,23 +192,22 @@ function rowToTrial(row, { includeOwner = false } = {}) {
   return t;
 }
 function photoUrl(row, i) {
-  const dir = path.join(UPLOAD_DIR, row.id);
   if (row.user_id === null && row.share_id === 'demo') return `/img/demo/${DEMO_PHOTOS[i]}`;
-  const f = fs.existsSync(dir) ? fs.readdirSync(dir).find(n => n.startsWith(`${i + 1}.`)) : null;
-  return f ? `/uploads/${row.id}/${f}` : '';
+  return `/api/trials-photo/${row.id}/${i + 1}`;
 }
 
 async function createTrial(userId, listing, photos) {
   const { engine, verdict } = await runJury(listing, photos);
   const id = crypto.randomUUID();
   const shareId = crypto.randomBytes(6).toString('base64url');
+  const photosData = photos.map(p => `data:${p.mime};base64,${p.base64}`);
   if (photos.length) {
     const dir = path.join(UPLOAD_DIR, id);
     fs.mkdirSync(dir, { recursive: true });
     photos.forEach((p, i) => fs.writeFileSync(path.join(dir, `${i + 1}.${p.ext}`), Buffer.from(p.base64, 'base64')));
   }
-  db.prepare(`INSERT INTO trials (id, user_id, share_id, address, price, listing, verdict, photos, engine) VALUES (?,?,?,?,?,?,?,?,?)`)
-    .run(id, userId, shareId, listing.address, listing.price, JSON.stringify(listing), JSON.stringify(verdict), photos.length, engine);
+  db.prepare(`INSERT INTO trials (id, user_id, share_id, address, price, listing, verdict, photos, photos_data, engine) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+    .run(id, userId, shareId, listing.address, listing.price, JSON.stringify(listing), JSON.stringify(verdict), photos.length, JSON.stringify(photosData), engine);
   return db.prepare('SELECT * FROM trials WHERE id = ?').get(id);
 }
 
@@ -258,13 +267,7 @@ route('POST', '/api/auth/signup', async (req, res) => {
   if (password.length < 6) throw fail(400, 'Password must be at least 6 characters');
   if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) throw fail(409, 'An account already exists — log in instead');
 
-  const guest = currentUser(req);
   const hash = await hashPassword(password);
-  if (guest && guest.email.endsWith('@guest.homejury')) {
-    db.prepare('UPDATE users SET email = ?, username = ?, name = ?, brokerage = ?, password_hash = ? WHERE id = ?')
-      .run(email, username || null, name, String(b.brokerage || '').trim().slice(0, 120), hash, guest.id);
-    return startSession(res, guest.id);
-  }
   const r = db.prepare('INSERT INTO users (email, username, name, brokerage, password_hash) VALUES (?,?,?,?,?)')
     .run(email, username || null, name, String(b.brokerage || '').trim().slice(0, 120), hash);
   return startSession(res, Number(r.lastInsertRowid));
@@ -286,15 +289,6 @@ function startSession(res, userId) {
   res.setHeader('Set-Cookie', sessionCookie(signSession(u, token), 30 * 86400));
   return { user: publicUser(u) };
 }
-
-route('POST', '/api/auth/guest', (req, res) => {
-  const existing = currentUser(req);
-  if (existing) return { user: publicUser(existing) };
-  const id = crypto.randomBytes(6).toString('hex');
-  const r = db.prepare('INSERT INTO users (email, name, brokerage, password_hash) VALUES (?,?,?,?)')
-    .run(`guest_${id}@guest.homejury`, 'Guest Agent', '', 'guest');
-  return startSession(res, Number(r.lastInsertRowid));
-});
 
 function reqOrigin(req) {
   if (!req.headers.host) return APP_URL;
@@ -351,11 +345,7 @@ route('GET', '/api/auth/google/callback', async (req, res) => {
   if (!email) throw fail(401, 'Google account has no email');
 
   let user = db.prepare('SELECT * FROM users WHERE email = ? OR google_id = ?').get(email, info.sub || '');
-  const guest = currentUser(req);
-  if (!user && guest && guest.email.endsWith('@guest.homejury')) {
-    db.prepare('UPDATE users SET email = ?, name = ?, google_id = ? WHERE id = ?').run(email, name, info.sub || null, guest.id);
-    user = db.prepare('SELECT * FROM users WHERE id = ?').get(guest.id);
-  } else if (!user) {
+  if (!user) {
     const r = db.prepare('INSERT INTO users (email, name, brokerage, password_hash, google_id) VALUES (?,?,?,?,?)')
       .run(email, name, '', 'google_oauth', info.sub || null);
     user = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(r.lastInsertRowid));
@@ -380,11 +370,15 @@ route('POST', '/api/auth/logout', (req, res) => {
 
 route('GET', '/api/me', (req) => ({ user: publicUser(currentUser(req)) }));
 
-route('POST', '/api/me', async (req) => {
+route('POST', '/api/me', async (req, res) => {
   const u = requireUser(req);
   const b = await json(req, 10e3);
-  db.prepare('UPDATE users SET name = ?, brokerage = ? WHERE id = ?').run(String(b.name || u.name).slice(0, 80), String(b.brokerage ?? u.brokerage).slice(0, 120), u.id);
-  return { user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(u.id)) };
+  const rawContact = String(b.contactEmail ?? u.contact_email ?? '').trim().toLowerCase();
+  const contactEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawContact) ? rawContact : '';
+  db.prepare('UPDATE users SET name = ?, brokerage = ?, contact_email = ? WHERE id = ?')
+    .run(String(b.name || u.name).slice(0, 80), String(b.brokerage ?? u.brokerage).slice(0, 120), contactEmail, u.id);
+  const updated = refreshSession(req, res, u.id);
+  return { user: publicUser(updated) };
 });
 
 function requireUser(req) {
@@ -423,6 +417,29 @@ function ownedTrial(req, id) {
   return { u, row };
 }
 
+route('POST', '/api/trials/restore', async (req) => {
+  const u = requireUser(req);
+  const b = await json(req);
+  const list = Array.isArray(b.trials) ? b.trials.slice(0, 25) : [];
+  let restored = 0;
+  const stmt = db.prepare(
+    `INSERT OR IGNORE INTO trials (id, user_id, share_id, address, price, listing, verdict, photos, photos_data, engine, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+  );
+  for (const t of list) {
+    if (!t?.id || !t?.shareId || !t?.address || !t?.listing || !t?.verdict) continue;
+    const inlinePhotos = Array.isArray(t.photosData) ? t.photosData.filter(d => /^data:image\/(jpeg|png|webp);base64,/.test(String(d))).slice(0, 8) : [];
+    const count = Number.isFinite(t.photoCount) ? t.photoCount : inlinePhotos.length;
+    const r = stmt.run(
+      String(t.id).slice(0, 80), u.id, String(t.shareId).slice(0, 40), String(t.address).slice(0, 200),
+      Number(t.price) || 0, JSON.stringify(t.listing), JSON.stringify(t.verdict),
+      count, JSON.stringify(inlinePhotos), t.engine === 'gemini' ? 'gemini' : 'simulator',
+      String(t.createdAt || new Date().toISOString().replace('T', ' ').slice(0, 19))
+    );
+    if (r.changes > 0) restored++;
+  }
+  return { restored };
+});
+
 route('GET', '/api/trials/:id', (req, res, p) => {
   const { row } = ownedTrial(req, p.id);
   const exams = db.prepare('SELECT juror, question, answer, created_at FROM cross_exams WHERE trial_id = ? ORDER BY id').all(row.id);
@@ -455,17 +472,18 @@ route('POST', '/api/trials/:id/ask', async (req, res, p) => {
 route('GET', '/api/public/trials/:shareId', (req, res, p) => {
   const row = db.prepare('SELECT * FROM trials WHERE share_id = ?').get(p.shareId);
   if (!row) throw fail(404, 'Report not found');
-  const owner = row.user_id ? db.prepare('SELECT name, brokerage, email, plan FROM users WHERE id = ?').get(row.user_id) : null;
+  const owner = row.user_id ? db.prepare('SELECT name, brokerage, email, contact_email, plan FROM users WHERE id = ?').get(row.user_id) : null;
   const plan = owner ? (PLANS[owner.plan] || PLANS.free) : PLANS.free;
+  const ownerEmail = owner ? (owner.contact_email || (owner.email && !owner.email.endsWith('.homejury') ? owner.email : '')) : '';
   return {
     trial: rowToTrial(row),
-    agent: owner ? { name: owner.name, brokerage: owner.brokerage, email: owner.email } : { name: 'HomeJury Demo', brokerage: 'Sample report', email: '' },
+    agent: owner ? { name: owner.name, brokerage: owner.brokerage, email: ownerEmail } : { name: 'HomeJury Demo', brokerage: 'Sample report', email: '' },
     whiteLabel: plan.whiteLabel,
   };
 });
 
 // billing (Lemon Squeezy + Demo fallback)
-route('POST', '/api/billing/checkout', async (req) => {
+route('POST', '/api/billing/checkout', async (req, res) => {
   const u = requireUser(req);
   const b = await json(req, 10e3);
   const plan = String(b.plan || '');
@@ -473,13 +491,14 @@ route('POST', '/api/billing/checkout', async (req) => {
   if (billing.billingLive()) return { url: await billing.createCheckout({ user: u, plan, appUrl: APP_URL }) };
   if (!DEMO_BILLING) throw fail(503, 'Billing is not configured');
   db.prepare('UPDATE users SET plan = ? WHERE id = ?').run(plan, u.id); // demo mode: instant upgrade
+  refreshSession(req, res, u.id);
   return { url: `/app?upgraded=${plan}`, demo: true };
 });
 
-route('POST', '/api/billing/portal', async (req) => {
+route('POST', '/api/billing/portal', async (req, res) => {
   const u = requireUser(req);
   if (billing.billingLive()) return { url: await billing.createPortal() };
-  if (DEMO_BILLING) { db.prepare(`UPDATE users SET plan = 'free' WHERE id = ?`).run(u.id); return { url: '/app?downgraded=1', demo: true }; }
+  if (DEMO_BILLING) { db.prepare(`UPDATE users SET plan = 'free' WHERE id = ?`).run(u.id); refreshSession(req, res, u.id); return { url: '/app?downgraded=1', demo: true }; }
   throw fail(400, 'No active subscription');
 });
 
@@ -515,6 +534,26 @@ async function handleRequest(req, res) {
   const url = new URL(req.url, APP_URL);
   const pathname = decodeURIComponent(url.pathname);
   try {
+    if (pathname.startsWith('/api/trials-photo/') && req.method === 'GET') {
+      const m = /^\/api\/trials-photo\/([^/]+)\/(\d+)$/.exec(pathname);
+      if (!m) return send(res, 404, 'Not found');
+      const [, tid, numStr] = m;
+      const idx = Number(numStr);
+      const dir = path.join(UPLOAD_DIR, tid);
+      const diskFile = fs.existsSync(dir) ? fs.readdirSync(dir).find(n => n.startsWith(`${idx}.`)) : null;
+      if (diskFile) return serveFile(res, path.join(dir, diskFile), 'public, max-age=86400', false);
+      const row = db.prepare('SELECT photos_data FROM trials WHERE id = ?').get(tid);
+      if (!row?.photos_data) return send(res, 404, 'Not found');
+      try {
+        const list = JSON.parse(row.photos_data);
+        const item = list[idx - 1];
+        const dm = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(item || ''));
+        if (!dm) return send(res, 404, 'Not found');
+        const buf = Buffer.from(dm[2], 'base64');
+        res.writeHead(200, { 'Content-Type': dm[1], 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400', ...SEC_HEADERS });
+        return res.end(buf);
+      } catch { return send(res, 404, 'Not found'); }
+    }
     if (pathname.startsWith('/api/')) {
       for (const r of routes) {
         if (r.method !== req.method) continue;
