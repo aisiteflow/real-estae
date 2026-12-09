@@ -65,14 +65,54 @@ function cookies(req) {
   return out;
 }
 
+const SESSION_SECRET = () => process.env.SESSION_SECRET || process.env.GOOGLE_CLIENT_SECRET || process.env.GEMINI_API_KEY || 'homejury-dev-secret';
+
+function signSession(u, token) {
+  const payload = Buffer.from(JSON.stringify({
+    t: token, id: u.id, email: u.email, username: u.username || '', name: u.name, brokerage: u.brokerage || '', plan: u.plan || 'free',
+    exp: Date.now() + 30 * 86400 * 1000,
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySignedSession(cookieVal) {
+  if (!cookieVal || !cookieVal.includes('.')) return null;
+  const [payload, sig] = cookieVal.split('.');
+  const expected = crypto.createHmac('sha256', SESSION_SECRET()).update(payload).digest('base64url');
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data?.exp || Date.now() > data.exp) return null;
+    return data;
+  } catch { return null; }
+}
+
+const revokedTokens = new Set();
+
 function currentUser(req) {
-  const token = cookies(req).hj_session;
-  if (!token) return null;
-  return db.prepare(`SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > datetime('now')`).get(token) || null;
+  const raw = cookies(req).hj_session;
+  if (!raw) return null;
+  const signed = verifySignedSession(raw);
+  const token = signed ? signed.t : raw;
+  if (revokedTokens.has(token)) return null;
+  const row = db.prepare(`SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > datetime('now')`).get(token);
+  if (row) return row;
+  // Serverless / multi-instance fallback (e.g. Vercel /tmp cold start): restore user from verified HMAC cookie
+  if (!signed) return null;
+  let u = db.prepare('SELECT * FROM users WHERE email = ?').get(signed.email);
+  if (u && !process.env.VERCEL) return null; // locally, missing session row means logged out
+  if (!u) {
+    const r = db.prepare('INSERT INTO users (email, username, name, brokerage, password_hash, plan) VALUES (?,?,?,?,?,?)')
+      .run(signed.email, signed.username || null, signed.name || 'Agent', signed.brokerage || '', 'oauth_restored', signed.plan || 'free');
+    u = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(r.lastInsertRowid));
+  }
+  db.prepare(`INSERT OR IGNORE INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))`).run(token, u.id);
+  return u;
 }
 
 function sessionCookie(token, maxAge) {
-  const secure = APP_URL.startsWith('https') ? '; Secure' : '';
+  const secure = APP_URL.startsWith('https') || process.env.VERCEL ? '; Secure' : '';
   return `hj_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
@@ -242,8 +282,9 @@ route('POST', '/api/auth/login', async (req, res) => {
 function startSession(res, userId) {
   const token = crypto.randomBytes(32).toString('base64url');
   db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))`).run(token, userId);
-  res.setHeader('Set-Cookie', sessionCookie(token, 30 * 86400));
-  return { user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId)) };
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  res.setHeader('Set-Cookie', sessionCookie(signSession(u, token), 30 * 86400));
+  return { user: publicUser(u) };
 }
 
 route('POST', '/api/auth/guest', (req, res) => {
@@ -326,8 +367,13 @@ route('GET', '/api/auth/google/callback', async (req, res) => {
 });
 
 route('POST', '/api/auth/logout', (req, res) => {
-  const token = cookies(req).hj_session;
-  if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  const raw = cookies(req).hj_session;
+  const signed = verifySignedSession(raw);
+  const token = signed ? signed.t : raw;
+  if (token) {
+    revokedTokens.add(token);
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  }
   res.setHeader('Set-Cookie', sessionCookie('', 0));
   return { ok: true };
 });
