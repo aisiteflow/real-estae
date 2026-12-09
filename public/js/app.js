@@ -15,7 +15,7 @@ const tpl = (id) => document.getElementById(id).content.cloneNode(true);
     const [config, me] = await Promise.all([api('/api/config'), api('/api/me')]);
     state.config = config; state.user = me.user;
   } catch (e) { root.innerHTML = `<div class="auth-wrap"><p>Could not reach the server: ${esc(e.message)}</p></div>`; return; }
-  if (!state.user) return showAuth(params.get('signup') || params.get('plan') ? 'signup' : 'login');
+  if (!state.user) return showAuth(params.get('signup') || params.get('plan') ? 'signup' : 'login', params.get('google_err') || '');
   afterLogin();
 })();
 
@@ -25,18 +25,21 @@ async function afterLogin() {
     history.replaceState(null, '', '/app');
     return checkout(plan);
   }
-  if (params.get('google_err')) { toast(params.get('google_err'), true); history.replaceState(null, '', '/app'); }
+  const googleErr = params.get('google_err');
+  if (googleErr) history.replaceState(null, '', '/app');
   if (params.get('google')) { toast('Signed in with Google — your trials are saved!'); history.replaceState(null, '', '/app'); }
   if (params.get('upgraded')) { toast(`🎉 You're on the ${state.user.planName} plan. Court is in session!`); history.replaceState(null, '', '/app'); }
   if (params.get('downgraded')) { toast('Subscription cancelled — you are back on Free.'); history.replaceState(null, '', '/app'); }
-  showShell();
+  showShell(googleErr);
 }
 
 // ---------------------------------------------------------------------------
 // auth
 // ---------------------------------------------------------------------------
-function showAuth(mode) {
+function showAuth(mode, errMsg = '') {
   root.innerHTML = ''; root.appendChild(tpl('tpl-auth'));
+  const errEl = document.getElementById('authErr');
+  if (errEl && errMsg) { errEl.textContent = errMsg; errEl.style.display = 'block'; }
   const gBox = document.getElementById('googleBox');
   if (gBox) {
     gBox.innerHTML = `<a href="/api/auth/google" class="btn btn-soft" style="width:100%"><span style="font-weight:800;color:#4285F4">G</span> Continue with Google</a><div class="dim center" style="font-size:.78rem;margin-top:.8rem">or use a username</div>`;
@@ -46,6 +49,7 @@ function showAuth(mode) {
     mode = m;
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === m));
     document.querySelectorAll('.su').forEach(el => el.style.display = m === 'signup' ? '' : 'none');
+    document.querySelectorAll('.li-hint').forEach(el => el.style.display = m === 'signup' ? '' : 'none');
     document.getElementById('authBtn').textContent = m === 'signup' ? 'Create Account' : 'Log in';
     document.getElementById('authTitle').textContent = m === 'signup' ? 'Create your account' : 'Welcome back';
     document.getElementById('authSub').textContent = m === 'signup' ? 'Pick a unique username & password, or continue with Google.' : 'Log in with your username & password, or Google.';
