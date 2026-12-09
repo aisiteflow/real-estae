@@ -281,26 +281,29 @@ footer .container { display: flex; justify-content: space-between; gap: 1rem; fl
 .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
 .panel-title h3 { display: flex; align-items: center; gap: .6rem; }
 
-.jury { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
-.juror { position: relative; padding: 1.2rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: .7rem; animation: jurorIn .55s cubic-bezier(.2, .9, .3, 1.15) both; overflow: hidden; box-shadow: 0 2px 8px rgba(15, 23, 42, .04); }
-.juror:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.jury { display: grid; grid-template-columns: repeat(auto-fill, minmax(305px, 1fr)); gap: 1.1rem; }
+.juror { position: relative; padding: 1.3rem; border-radius: var(--radius); background: #FFFFFF; border: 1px solid var(--border); display: flex; flex-direction: column; gap: .85rem; animation: jurorIn .45s cubic-bezier(.2, .9, .3, 1.1) both; overflow: hidden; box-shadow: 0 2px 10px rgba(15, 23, 42, .04); }
+.juror:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: #CBD5E1; }
 .juror::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
 .juror.BUY::after { background: var(--buy); } .juror.MAYBE::after { background: var(--maybe); } .juror.PASS::after { background: var(--pass); }
-@keyframes jurorIn { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
-.juror-head { display: flex; gap: .8rem; align-items: center; }
-.juror .av { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 1.6rem; background: var(--surface-2); border: 1px solid var(--border); flex-shrink: 0; }
-.juror .nm { font-weight: 700; line-height: 1.25; }
-.juror .ar { font-size: .8rem; color: var(--muted); }
-.stamp { position: absolute; top: 1rem; right: 1rem; font-size: .7rem; font-weight: 800; letter-spacing: .14em; padding: .25rem .55rem; border-radius: 6px; border: 2px solid currentColor; transform: rotate(6deg); animation: stamp .45s .25s cubic-bezier(.2, 1.6, .4, 1) both; }
-@keyframes stamp { from { opacity: 0; transform: rotate(6deg) scale(2.2); } to { opacity: 1; transform: rotate(6deg) scale(1); } }
-.juror blockquote { font-size: .93rem; font-style: italic; color: #334155; border-left: 2px solid var(--border); padding-left: .8rem; }
-.interest { display: flex; align-items: center; gap: .6rem; font-size: .76rem; color: var(--muted); }
-.interest .track { flex: 1; height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
-.interest .fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--pass), var(--maybe), var(--buy)); background-size: 300px 100%; }
+@keyframes jurorIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.juror-head { display: flex; gap: .8rem; align-items: center; justify-content: space-between; }
+.juror-id { display: flex; gap: .75rem; align-items: center; min-width: 0; }
+.juror .av { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 1.45rem; background: var(--surface-2); border: 1px solid var(--border); flex-shrink: 0; }
+.juror .nm { font-weight: 700; line-height: 1.25; font-size: .96rem; }
+.juror .ar { font-size: .78rem; color: var(--muted); }
+.juror-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .65rem .8rem; border-radius: 12px; background: #F8FAFC; border: 1px solid var(--border-soft); font-size: .8rem; }
+.juror-metrics small { display: block; color: var(--dim); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; }
+.juror-metrics b { font-size: .95rem; color: var(--text); }
+.juror blockquote { font-size: .9rem; color: #334155; border-left: 2px solid var(--gold); padding: .2rem 0 .2rem .85rem; line-height: 1.5; }
 .juror .tags { display: flex; flex-wrap: wrap; gap: .35rem; }
 .juror .tags .chip { font-size: .72rem; padding: .2rem .55rem; }
-.juror-foot { display: flex; justify-content: space-between; align-items: center; font-size: .8rem; color: var(--muted); border-top: 1px dashed var(--border); padding-top: .7rem; margin-top: auto; }
-.juror-foot b { color: var(--text); }
+.juror-foot { display: flex; justify-content: space-between; align-items: center; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--border-soft); padding-top: .75rem; margin-top: auto; }
+.jury-table-wrap { overflow-x: auto; }
+table.jury-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+table.jury-table th { text-align: left; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); padding: .6rem .75rem; border-bottom: 1px solid var(--border); }
+table.jury-table td { padding: .85rem .75rem; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+table.jury-table tr:hover td { background: #F8FAFC; }
 
 table.fix { width: 100%; border-collapse: collapse; font-size: .92rem; }
 table.fix th { text-align: left; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); font-weight: 600; padding: 0 .8rem .8rem; }

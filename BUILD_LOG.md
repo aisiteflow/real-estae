@@ -70,3 +70,7 @@
 ## Hourly Iteration 14 (Scheduled Cron — Accessibility + 2 New SEO Guides, 22 Total)
 - **Accessibility & UX**: Added `Escape` key handler to close modals and the cross-examination drawer (`public/js/app.js`), plus `role="status"` and `aria-live="polite"` on `#toast` (`public/js/render.js`).
 - **SEO (+2 guides, 22 total)**: Added `/blog/luxury-home-marketing-why-high-end-listings-stall` (with light-mode SVG diagram) and `/blog/pre-listing-inspection-vs-buyer-objections-roi`, updating `public/blog/index.html` and `public/sitemap.xml`.
+
+## Hourly Iteration 15 (12-Buyer Jury Executive Redesign + Cards/Table Switcher)
+- **Jury Layout Overhaul**: Replaced cluttered tilted-stamp cards in `public/js/render.js` & `public/css/styles.css` with clean 3-column executive cards (header vote badge, Offer + Match % strip, concise quote & 2-tag pros/cons).
+- **New Options**: Added **Cards / Table** view toggle, **Best Match ↓** & **Highest Offer ↓** sort pills, **All / BUY / MAYBE / PASS** filters, and **Copy Summary** button.

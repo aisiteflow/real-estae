@@ -25,23 +25,42 @@ function gauge(score) {
 }
 
 export function jurorCard(j, { currency, interactive, delay = 0 }) {
-  return `<article class="juror ${j.vote}" style="animation-delay:${delay}ms">
-    <span class="stamp vote-${j.vote}" style="animation-delay:${delay + 250}ms">${j.vote}</span>
+  return `<article class="juror ${j.vote}" data-offer="${j.offer || 0}" data-interest="${j.interest}" style="animation-delay:${delay}ms">
     <div class="juror-head">
-      <div class="av">${esc(j.emoji)}</div>
-      <div><div class="nm">${esc(j.name)}</div><div class="ar">${esc(j.archetype)} · ${j.age}</div></div>
+      <div class="juror-id">
+        <div class="av">${esc(j.emoji)}</div>
+        <div><div class="nm">${esc(j.name)}</div><div class="ar">${esc(j.archetype)} · ${j.age}</div></div>
+      </div>
+      <span class="badge bg-${j.vote}">${j.vote}</span>
+    </div>
+    <div class="juror-metrics">
+      <div><small>Offer</small><b>${j.offer ? money(j.offer, currency) : 'No offer'}</b></div>
+      <div><small>Match score</small><b style="color:${scoreColor(j.interest)}">${j.interest}%</b></div>
     </div>
     <blockquote>“${esc(j.first_impression)}”</blockquote>
-    <div class="interest"><span>Interest</span><div class="track"><div class="fill" style="width:${j.interest}%"></div></div><b>${j.interest}</b></div>
     <div class="tags">
-      ${j.loves.map(l => `<span class="chip good">♥ ${esc(l)}</span>`).join('')}
-      ${j.dealbreakers.map(d => `<span class="chip bad">✕ ${esc(d)}</span>`).join('')}
+      ${j.loves.slice(0, 2).map(l => `<span class="chip good">✓ ${esc(l)}</span>`).join('')}
+      ${j.dealbreakers.slice(0, 2).map(d => `<span class="chip bad">✕ ${esc(d)}</span>`).join('')}
     </div>
     <div class="juror-foot">
-      <span>${j.offer ? `Would offer <b>${money(j.offer, currency)}</b>` : `<span class="vote-PASS">No offer</span>`}</span>
-      ${interactive ? `<button class="btn btn-soft btn-sm" data-ask="${j.id}">Cross-examine →</button>` : `<span>Budget ${compact(j.budget_max, currency)}</span>`}
+      <span>Budget ${compact(j.budget_max, currency)}</span>
+      ${interactive ? `<button class="btn btn-soft btn-sm" data-ask="${j.id}">Interview →</button>` : `<span>${j.would_tour ? 'Would tour ✓' : 'Skip tour'}</span>`}
     </div>
   </article>`;
+}
+
+function jurorTable(jurors, { currency, interactive }) {
+  return `<div class="jury-table-wrap"><table class="jury-table">
+    <thead><tr><th>Buyer</th><th>Vote</th><th>Match</th><th>Offer</th><th>Top Concern</th><th></th></tr></thead>
+    <tbody>${jurors.map(j => `<tr class="${j.vote}" data-offer="${j.offer || 0}" data-interest="${j.interest}">
+      <td><div style="display:flex;align-items:center;gap:.6rem"><span>${esc(j.emoji)}</span><div><b>${esc(j.name)}</b><div class="ar" style="font-size:.76rem;color:var(--muted)">${esc(j.archetype)}</div></div></div></td>
+      <td><span class="badge bg-${j.vote}">${j.vote}</span></td>
+      <td><b style="color:${scoreColor(j.interest)}">${j.interest}%</b></td>
+      <td><b>${j.offer ? money(j.offer, currency) : '—'}</b></td>
+      <td class="muted">${j.dealbreakers[0] ? esc(j.dealbreakers[0]) : '<span class="vote-BUY">None</span>'}</td>
+      <td>${interactive ? `<button class="btn btn-soft btn-sm" data-ask="${j.id}">Interview →</button>` : ''}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
 }
 
 export function renderVerdict(trial, { interactive = false, showListing = true } = {}) {
@@ -79,16 +98,21 @@ export function renderVerdict(trial, { interactive = false, showListing = true }
 
     <div class="card">
       <div class="panel-title">
-        <h3>👥 The jury <span class="muted" style="font-family:var(--sans);font-size:.9rem;font-weight:400">${v.jurors.length} simulated buyers toured this listing</span></h3>
+        <h3>👥 The 12-Buyer Jury <span class="muted" style="font-family:var(--sans);font-size:.9rem;font-weight:400">Filter, sort, or switch to table view</span></h3>
         <div class="filter-pills">
           <button type="button" class="filter-pill on" data-jfilter="ALL">All (${v.jurors.length})</button>
           <button type="button" class="filter-pill" data-jfilter="BUY">BUY (${s.buy})</button>
           <button type="button" class="filter-pill" data-jfilter="MAYBE">MAYBE (${s.maybe})</button>
           <button type="button" class="filter-pill" data-jfilter="PASS">PASS (${s.pass})</button>
-          <button type="button" class="filter-pill" data-jsort="offer">Sort: Highest offer ↓</button>
+          <button type="button" class="filter-pill" data-jsort="offer">Highest Offer ↓</button>
+          <button type="button" class="filter-pill" data-jsort="interest">Best Match ↓</button>
+          <button type="button" class="filter-pill on" data-jview="cards">Cards</button>
+          <button type="button" class="filter-pill" data-jview="table">Table</button>
+          <button type="button" class="filter-pill" data-copy-jury="1">Copy Summary</button>
         </div>
       </div>
-      <div class="jury" id="juryGrid">${v.jurors.map((j, i) => jurorCard(j, { currency: cur, interactive, delay: i * 90 })).join('')}</div>
+      <div class="jury" id="juryGrid">${v.jurors.map((j, i) => jurorCard(j, { currency: cur, interactive, delay: i * 50 })).join('')}</div>
+      <div id="juryTable" style="display:none">${jurorTable(v.jurors, { currency: cur, interactive })}</div>
     </div>
 
     <div class="card">
@@ -145,32 +169,63 @@ export function animateVerdict(root) {
     });
   });
   const grid = root.querySelector('#juryGrid');
+  const tableWrap = root.querySelector('#juryTable');
   if (!grid) return;
   const cards = [...grid.children];
+  const rows = tableWrap ? [...tableWrap.querySelectorAll('tbody tr')] : [];
+
   root.querySelectorAll('[data-jfilter]').forEach(btn => {
     btn.onclick = () => {
       root.querySelectorAll('[data-jfilter]').forEach(b => b.classList.remove('on'));
       btn.classList.add('on');
       const f = btn.dataset.jfilter;
       cards.forEach(c => { c.style.display = (f === 'ALL' || c.classList.contains(f)) ? '' : 'none'; });
+      rows.forEach(r => { r.style.display = (f === 'ALL' || r.classList.contains(f)) ? '' : 'none'; });
     };
   });
-  const sortBtn = root.querySelector('[data-jsort="offer"]');
-  if (sortBtn) {
-    let sorted = false;
-    sortBtn.onclick = () => {
-      sorted = !sorted;
-      sortBtn.classList.toggle('on', sorted);
-      const ordered = sorted
-        ? [...cards].sort((a, b) => offerNum(b) - offerNum(a))
-        : cards;
-      ordered.forEach(c => grid.appendChild(c));
+
+  root.querySelectorAll('[data-jsort]').forEach(btn => {
+    btn.onclick = () => {
+      const key = btn.dataset.jsort;
+      const wasOn = btn.classList.contains('on');
+      root.querySelectorAll('[data-jsort]').forEach(b => b.classList.remove('on'));
+      const tbody = tableWrap?.querySelector('tbody');
+      if (wasOn) {
+        cards.forEach(c => grid.appendChild(c));
+        if (tbody) rows.forEach(r => tbody.appendChild(r));
+        return;
+      }
+      btn.classList.add('on');
+      const cmp = (a, b) => Number(b.dataset[key] || 0) - Number(a.dataset[key] || 0);
+      [...cards].sort(cmp).forEach(c => grid.appendChild(c));
+      if (tbody) [...rows].sort(cmp).forEach(r => tbody.appendChild(r));
+    };
+  });
+
+  root.querySelectorAll('[data-jview]').forEach(btn => {
+    btn.onclick = () => {
+      root.querySelectorAll('[data-jview]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      const isTable = btn.dataset.jview === 'table';
+      grid.style.display = isTable ? 'none' : '';
+      if (tableWrap) tableWrap.style.display = isTable ? '' : 'none';
+    };
+  });
+
+  const copyJuryBtn = root.querySelector('[data-copy-jury]');
+  if (copyJuryBtn) {
+    copyJuryBtn.onclick = async () => {
+      const lines = cards.map(c => {
+        const nm = c.querySelector('.nm')?.textContent || '';
+        const ar = c.querySelector('.ar')?.textContent || '';
+        const vote = c.querySelector('.badge')?.textContent || '';
+        const offer = c.querySelector('.juror-metrics b')?.textContent || '';
+        return `• ${nm} (${ar}): ${vote} — ${offer}`;
+      }).join('\n');
+      try { await navigator.clipboard.writeText(lines); toast('12-buyer summary copied!'); }
+      catch { toast('Could not copy summary', true); }
     };
   }
-}
-function offerNum(card) {
-  const txt = card.querySelector('.juror-foot b')?.textContent || '0';
-  return Number(txt.replace(/[^\d.]/g, '')) || 0;
 }
 
 export function toast(msg, isError = false) {
