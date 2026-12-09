@@ -348,6 +348,12 @@ function openDrawer(jurorId) {
   };
 }
 function closeDrawer() { document.getElementById('drawer')?.classList.remove('open'); }
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const modals = document.querySelectorAll('.modal-bg');
+  if (modals.length) modals[modals.length - 1].remove();
+  else closeDrawer();
+});
 
 // ---------------------------------------------------------------------------
 // plans / billing / profile

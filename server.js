@@ -463,7 +463,7 @@ route('POST', '/api/lemonsqueezy/webhook', async (req) => {
 // ---------------------------------------------------------------------------
 // http server
 // ---------------------------------------------------------------------------
-const PAGES = { '/': 'index.html', '/app': 'app.html', '/pricing': 'index.html', '/blog': 'blog/index.html', '/blog/': 'blog/index.html' };
+const PAGES = { '/': 'index.html', '/app': 'app.html', '/pricing': 'index.html', '/blog': 'blog/index.html', '/blog/': 'blog/index.html', '/privacy': 'privacy.html' };
 
 async function handleRequest(req, res) {
   const url = new URL(req.url, APP_URL);

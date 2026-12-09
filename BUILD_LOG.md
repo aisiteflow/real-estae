@@ -66,3 +66,7 @@
 ## Hourly Iteration 13 (Username+Password Auth + Google Direct Login)
 - **Username Auth**: Updated `POST /api/auth/signup` and `POST /api/auth/login` + `public/app.html` & `public/js/app.js` so users can sign up with `First Name`, `Last Name`, unique `Username`, and `Password` (no email needed), and log in with `Username + Password` OR 1-click **Continue with Google** (while keeping instant guest access intact).
 - **Verified**: Added duplicate-username rejection (`409`) and username login tests to `tests/smoke.js` (`npm test` passing).
+
+## Hourly Iteration 14 (Scheduled Cron — Accessibility + 2 New SEO Guides, 22 Total)
+- **Accessibility & UX**: Added `Escape` key handler to close modals and the cross-examination drawer (`public/js/app.js`), plus `role="status"` and `aria-live="polite"` on `#toast` (`public/js/render.js`).
+- **SEO (+2 guides, 22 total)**: Added `/blog/luxury-home-marketing-why-high-end-listings-stall` (with light-mode SVG diagram) and `/blog/pre-listing-inspection-vs-buyer-objections-roi`, updating `public/blog/index.html` and `public/sitemap.xml`.

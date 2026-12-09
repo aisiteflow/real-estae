@@ -175,7 +175,7 @@ function offerNum(card) {
 
 export function toast(msg, isError = false) {
   let t = document.getElementById('toast');
-  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
   t.textContent = msg; t.className = isError ? 'error show' : 'show';
   clearTimeout(t._h); t._h = setTimeout(() => t.className = t.className.replace('show', ''), 3600);
 }
