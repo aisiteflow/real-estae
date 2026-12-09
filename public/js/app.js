@@ -14,7 +14,7 @@ const tpl = (id) => document.getElementById(id).content.cloneNode(true);
   try {
     const [config, me] = await Promise.all([api('/api/config'), api('/api/me')]);
     state.config = config; state.user = me.user;
-    if (!state.user && !params.get('login')) {
+    if (!state.user && !params.get('login') && !params.get('signup')) {
       const g = await api('/api/auth/guest', { method: 'POST' });
       state.user = g.user;
     }
