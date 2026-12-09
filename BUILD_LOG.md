@@ -74,3 +74,7 @@
 ## Hourly Iteration 15 (12-Buyer Jury Executive Redesign + Cards/Table Switcher)
 - **Jury Layout Overhaul**: Replaced cluttered tilted-stamp cards in `public/js/render.js` & `public/css/styles.css` with clean 3-column executive cards (header vote badge, Offer + Match % strip, concise quote & 2-tag pros/cons).
 - **New Options**: Added **Cards / Table** view toggle, **Best Match ↓** & **Highest Offer ↓** sort pills, **All / BUY / MAYBE / PASS** filters, and **Copy Summary** button.
+
+## Hourly Iteration 16 (Strict Auth Required — Removed Guest Mode)
+- **Removed Guest Mode**: Removed auto-guest login and guest escape button; unauthenticated `/app` visitors now see the clean **Log in / Sign up** screen with **Continue with Google** + **Username & Password**.
+- **Clean Navbar**: Simplified landing navbar to `Log in` (`/app?login=1`) and `Sign up` (`/app?signup=1`), with Google Sign-In inside the auth card.

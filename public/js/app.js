@@ -14,10 +14,6 @@ const tpl = (id) => document.getElementById(id).content.cloneNode(true);
   try {
     const [config, me] = await Promise.all([api('/api/config'), api('/api/me')]);
     state.config = config; state.user = me.user;
-    if (!state.user && !params.get('login') && !params.get('signup')) {
-      const g = await api('/api/auth/guest', { method: 'POST' });
-      state.user = g.user;
-    }
   } catch (e) { root.innerHTML = `<div class="auth-wrap"><p>Could not reach the server: ${esc(e.message)}</p></div>`; return; }
   if (!state.user) return showAuth(params.get('signup') || params.get('plan') ? 'signup' : 'login');
   afterLogin();
@@ -42,27 +38,21 @@ async function afterLogin() {
 function showAuth(mode) {
   root.innerHTML = ''; root.appendChild(tpl('tpl-auth'));
   const gBox = document.getElementById('googleBox');
-  if (gBox && state.config?.googleAuthEnabled) {
-    gBox.innerHTML = `<a href="/api/auth/google" class="btn btn-soft" style="width:100%">Continue with Google</a><div class="dim center" style="font-size:.78rem;margin-top:.8rem">or use a username</div>`;
+  if (gBox) {
+    gBox.innerHTML = `<a href="/api/auth/google" class="btn btn-soft" style="width:100%"><span style="font-weight:800;color:#4285F4">G</span> Continue with Google</a><div class="dim center" style="font-size:.78rem;margin-top:.8rem">or use a username</div>`;
   }
   const form = document.getElementById('authForm');
   const setMode = (m) => {
     mode = m;
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === m));
     document.querySelectorAll('.su').forEach(el => el.style.display = m === 'signup' ? '' : 'none');
-    document.getElementById('authBtn').textContent = m === 'signup' ? 'Save & Create Account' : 'Log in';
-    document.getElementById('authTitle').textContent = m === 'signup' ? 'Save your courtroom' : 'Welcome back';
-    document.getElementById('authSub').textContent = m === 'signup' ? 'Pick a unique username & password, or use Google.' : 'Log in with your username and password.';
+    document.getElementById('authBtn').textContent = m === 'signup' ? 'Create Account' : 'Log in';
+    document.getElementById('authTitle').textContent = m === 'signup' ? 'Create your account' : 'Welcome back';
+    document.getElementById('authSub').textContent = m === 'signup' ? 'Pick a unique username & password, or continue with Google.' : 'Log in with your username & password, or Google.';
     form.password.autocomplete = m === 'signup' ? 'new-password' : 'current-password';
   };
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setMode(b.dataset.tab));
   setMode(mode);
-  const guestBtn = document.getElementById('guestBtn');
-  if (guestBtn) guestBtn.onclick = async () => {
-    const g = await api('/api/auth/guest', { method: 'POST' });
-    state.user = g.user;
-    afterLogin();
-  };
   form.onsubmit = async (e) => {
     e.preventDefault();
     const btn = document.getElementById('authBtn'); btn.disabled = true;
@@ -80,17 +70,9 @@ function showAuth(mode) {
 async function showShell() {
   root.innerHTML = ''; root.appendChild(tpl('tpl-shell'));
   document.getElementById('newBtn').onclick = () => { location.hash = '#new'; };
-  const isGuest = state.user.email?.endsWith('@guest.homejury');
   const logoutBtn = document.getElementById('logoutBtn');
-  if (isGuest) {
-    logoutBtn.textContent = state.config?.googleAuthEnabled ? 'G Save with Google' : '🔐 Save account';
-    logoutBtn.onclick = () => {
-      if (state.config?.googleAuthEnabled) location.href = '/api/auth/google';
-      else showAuth('signup');
-    };
-  } else {
-    logoutBtn.onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); location.href = '/'; };
-  }
+  logoutBtn.textContent = '↩ Log out';
+  logoutBtn.onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); location.href = '/'; };
   document.getElementById('profileBtn').onclick = showProfile;
   renderUser();
   await loadTrials();

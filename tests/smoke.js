@@ -89,11 +89,9 @@ try {
     assert.equal(imgRes.status, 200, `Demo photo ${photoPath} should serve 200`);
   }
 
-  console.log('3. Checking guest access, username signup/login & email auth...');
-  const guest = await req('/api/auth/guest', { method: 'POST' });
-  assert.equal(guest.status, 200);
-  assert.ok(guest.data.user.email.endsWith('@guest.homejury'));
-  assert.ok(extractCookie(guest).startsWith('hj_session='));
+  console.log('3. Checking auth requirement (401 unauthenticated), username signup/login & email auth...');
+  const unauthTrials = await req('/api/trials');
+  assert.equal(unauthTrials.status, 401, 'Unauthenticated /api/trials should require login (401)');
 
   const uname = `agent_${Date.now()}`;
   const uSignup = await req('/api/auth/signup', {
