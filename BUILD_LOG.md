@@ -89,3 +89,7 @@
 ## Hourly Iteration 18 (Scheduled Cron — Would Tour Filter + UK & Dubai Long-Form Upgrades)
 - **Jury Filter Upgrade**: Added `Would Tour (X)` quick-filter pill in `public/js/render.js` for both Cards and Table views.
 - **Long-Form SEO Upgrades**: Expanded `rightmove-property-not-selling-price-reduction-guide.html` (UK) and `dubai-real-estate-listing-standing-out-property-finder-bayut.html` (UAE) with light-mode SVG diagrams, `Article` schema, and actionable buyer checklists.
+
+## Hourly Iteration 19 (Scheduled Cron — Jury Filter Accessibility & Empty State + AU & CA Long-Form Upgrades)
+- **Accessibility & UX**: Added `aria-pressed` state synchronization across filter, sort, and view pills plus a clean `#juryEmpty` empty-state card with 1-click **"Show all 12 buyers"** reset button in `public/js/render.js`.
+- **Long-Form SEO Upgrades**: Expanded `australia-private-treaty-vs-auction-buyer-feedback.html` (Australia REA/Domain) and `toronto-vancouver-condo-listing-sitting-on-market.html` (Canada Toronto/Vancouver) into deep white-hat editorial guides with light-mode SVG diagrams, `Article` JSON-LD schema, `/js/nav.js`, and Vercel Analytics.

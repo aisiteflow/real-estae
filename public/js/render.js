@@ -99,21 +99,26 @@ export function renderVerdict(trial, { interactive = false, showListing = true }
     <div class="card">
       <div class="panel-title">
         <h3>👥 The 12-Buyer Jury <span class="muted" style="font-family:var(--sans);font-size:.9rem;font-weight:400">Filter, sort, or switch to table view</span></h3>
-        <div class="filter-pills">
-          <button type="button" class="filter-pill on" data-jfilter="ALL">All (${v.jurors.length})</button>
-          <button type="button" class="filter-pill" data-jfilter="BUY">BUY (${s.buy})</button>
-          <button type="button" class="filter-pill" data-jfilter="MAYBE">MAYBE (${s.maybe})</button>
-          <button type="button" class="filter-pill" data-jfilter="PASS">PASS (${s.pass})</button>
-          <button type="button" class="filter-pill" data-jfilter="TOUR">Would Tour (${s.tours})</button>
-          <button type="button" class="filter-pill" data-jsort="offer">Highest Offer ↓</button>
-          <button type="button" class="filter-pill" data-jsort="interest">Best Match ↓</button>
-          <button type="button" class="filter-pill on" data-jview="cards">Cards</button>
-          <button type="button" class="filter-pill" data-jview="table">Table</button>
+        <div class="filter-pills" role="group" aria-label="Filter and sort AI buyers">
+          <button type="button" class="filter-pill on" aria-pressed="true" data-jfilter="ALL">All (${v.jurors.length})</button>
+          <button type="button" class="filter-pill" aria-pressed="false" data-jfilter="BUY">BUY (${s.buy})</button>
+          <button type="button" class="filter-pill" aria-pressed="false" data-jfilter="MAYBE">MAYBE (${s.maybe})</button>
+          <button type="button" class="filter-pill" aria-pressed="false" data-jfilter="PASS">PASS (${s.pass})</button>
+          <button type="button" class="filter-pill" aria-pressed="false" data-jfilter="TOUR">Would Tour (${s.tours})</button>
+          <button type="button" class="filter-pill" aria-pressed="false" data-jsort="offer">Highest Offer ↓</button>
+          <button type="button" class="filter-pill" aria-pressed="false" data-jsort="interest">Best Match ↓</button>
+          <button type="button" class="filter-pill on" aria-pressed="true" data-jview="cards">Cards</button>
+          <button type="button" class="filter-pill" aria-pressed="false" data-jview="table">Table</button>
           <button type="button" class="filter-pill" data-copy-jury="1">Copy Summary</button>
         </div>
       </div>
       <div class="jury" id="juryGrid">${v.jurors.map((j, i) => jurorCard(j, { currency: cur, interactive, delay: i * 50 })).join('')}</div>
       <div id="juryTable" style="display:none">${jurorTable(v.jurors, { currency: cur, interactive })}</div>
+      <div id="juryEmpty" style="display:none;text-align:center;padding:2.2rem 1rem;border:1px dashed var(--line);border-radius:14px;background:var(--bg);margin-top:.5rem">
+        <div style="font-weight:700;color:var(--ink);margin-bottom:.35rem">No buyers match this filter</div>
+        <div class="muted" style="font-size:.9rem;margin-bottom:.9rem">Adjust your filter or reset to inspect all ${v.jurors.length} buyer profiles.</div>
+        <button type="button" class="btn btn-soft btn-sm" data-jfilter-reset="1">Show all ${v.jurors.length} buyers</button>
+      </div>
     </div>
 
     <div class="card">
@@ -175,39 +180,59 @@ export function animateVerdict(root) {
   const cards = [...grid.children];
   const rows = tableWrap ? [...tableWrap.querySelectorAll('tbody tr')] : [];
 
-  root.querySelectorAll('[data-jfilter]').forEach(btn => {
+  const emptyEl = root.querySelector('#juryEmpty');
+  const setPressed = (group, activeBtn) => group.forEach(b => b.setAttribute('aria-pressed', b === activeBtn ? 'true' : 'false'));
+  const filterBtns = [...root.querySelectorAll('[data-jfilter]')];
+  const sortBtns = [...root.querySelectorAll('[data-jsort]')];
+  const viewBtns = [...root.querySelectorAll('[data-jview]')];
+
+  const applyFilter = (f) => {
+    const match = (el) => f === 'ALL' || (f === 'TOUR' ? el.dataset.tour === '1' : el.classList.contains(f));
+    let visible = 0;
+    cards.forEach(c => { const ok = match(c); c.style.display = ok ? '' : 'none'; if (ok) visible++; });
+    rows.forEach(r => { r.style.display = match(r) ? '' : 'none'; });
+    if (emptyEl) emptyEl.style.display = visible === 0 ? '' : 'none';
+  };
+
+  filterBtns.forEach(btn => {
     btn.onclick = () => {
-      root.querySelectorAll('[data-jfilter]').forEach(b => b.classList.remove('on'));
+      filterBtns.forEach(b => b.classList.remove('on'));
       btn.classList.add('on');
-      const f = btn.dataset.jfilter;
-      const match = (el) => f === 'ALL' || (f === 'TOUR' ? el.dataset.tour === '1' : el.classList.contains(f));
-      cards.forEach(c => { c.style.display = match(c) ? '' : 'none'; });
-      rows.forEach(r => { r.style.display = match(r) ? '' : 'none'; });
+      setPressed(filterBtns, btn);
+      applyFilter(btn.dataset.jfilter);
     };
   });
 
-  root.querySelectorAll('[data-jsort]').forEach(btn => {
+  const resetBtn = root.querySelector('[data-jfilter-reset]');
+  if (resetBtn) {
+    resetBtn.onclick = () => filterBtns.find(b => b.dataset.jfilter === 'ALL')?.click();
+  }
+
+  sortBtns.forEach(btn => {
     btn.onclick = () => {
       const key = btn.dataset.jsort;
       const wasOn = btn.classList.contains('on');
-      root.querySelectorAll('[data-jsort]').forEach(b => b.classList.remove('on'));
+      sortBtns.forEach(b => b.classList.remove('on'));
       const tbody = tableWrap?.querySelector('tbody');
       if (wasOn) {
+        setPressed(sortBtns, null);
         cards.forEach(c => grid.appendChild(c));
         if (tbody) rows.forEach(r => tbody.appendChild(r));
         return;
       }
       btn.classList.add('on');
+      setPressed(sortBtns, btn);
       const cmp = (a, b) => Number(b.dataset[key] || 0) - Number(a.dataset[key] || 0);
       [...cards].sort(cmp).forEach(c => grid.appendChild(c));
       if (tbody) [...rows].sort(cmp).forEach(r => tbody.appendChild(r));
     };
   });
 
-  root.querySelectorAll('[data-jview]').forEach(btn => {
+  viewBtns.forEach(btn => {
     btn.onclick = () => {
-      root.querySelectorAll('[data-jview]').forEach(b => b.classList.remove('on'));
+      viewBtns.forEach(b => b.classList.remove('on'));
       btn.classList.add('on');
+      setPressed(viewBtns, btn);
       const isTable = btn.dataset.jview === 'table';
       grid.style.display = isTable ? 'none' : '';
       if (tableWrap) tableWrap.style.display = isTable ? '' : 'none';
