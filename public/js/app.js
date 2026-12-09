@@ -29,6 +29,7 @@ async function afterLogin() {
     history.replaceState(null, '', '/app');
     return checkout(plan);
   }
+  if (params.get('google_err')) { toast(params.get('google_err'), true); history.replaceState(null, '', '/app'); }
   if (params.get('google')) { toast('Signed in with Google — your trials are saved!'); history.replaceState(null, '', '/app'); }
   if (params.get('upgraded')) { toast(`🎉 You're on the ${state.user.planName} plan. Court is in session!`); history.replaceState(null, '', '/app'); }
   if (params.get('downgraded')) { toast('Subscription cancelled — you are back on Free.'); history.replaceState(null, '', '/app'); }
@@ -56,6 +57,12 @@ function showAuth(mode) {
   };
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setMode(b.dataset.tab));
   setMode(mode);
+  const guestBtn = document.getElementById('guestBtn');
+  if (guestBtn) guestBtn.onclick = async () => {
+    const g = await api('/api/auth/guest', { method: 'POST' });
+    state.user = g.user;
+    afterLogin();
+  };
   form.onsubmit = async (e) => {
     e.preventDefault();
     const btn = document.getElementById('authBtn'); btn.disabled = true;

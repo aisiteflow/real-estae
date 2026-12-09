@@ -53,3 +53,8 @@
 ## Hourly Iteration 10 (Scheduled Cron #2 — Save PDF Button + 2 Light-Mode Long-Form Upgrades)
 - **Feature**: Added **⬇ Save PDF** action button directly in `/app` trial header (`public/js/app.js`).
 - **Long-Form SEO Upgrades**: Upgraded `real-estate-listing-photo-order-guide.html` and `home-staging-roi-what-actually-increases-sale-price.html` to deep editorial guides with light-mode SVG diagrams matching the white luxury theme.
+
+## Hourly Iteration 11 (Login & Mobile Polish + Full Screenshot Walkthrough SEO Guide)
+- **Auth & Google OAuth Hardening**: Sanitized `x-forwarded-proto` in `server.js`, redirected Google OAuth cancellations/errors cleanly to `/app?google_err=...`, and added **"← Continue without account (Guest)"** escape button in `public/app.html` & `public/js/app.js`.
+- **Mobile View Polish**: Fixed 360px–560px form grid stacking (`grid-column: auto !important`), compact scrollable sidebar trial list, and mobile hero/report alignment in `public/css/styles.css`.
+- **Real Screenshot Walkthrough Guide**: Captured live app screenshots (`public/img/guide/landing.png`, `courtroom.png`, `verdict.png`) and published `/blog/how-homejury-works-complete-walkthrough` explaining how HomeJury works and its honest limitations.

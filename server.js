@@ -235,12 +235,19 @@ route('POST', '/api/auth/guest', (req, res) => {
   return startSession(res, Number(r.lastInsertRowid));
 });
 
+function reqOrigin(req) {
+  if (!req.headers.host) return APP_URL;
+  const proto = String(req.headers['x-forwarded-proto'] || (APP_URL.startsWith('https') ? 'https' : 'http')).split(',')[0].trim();
+  return `${proto}://${req.headers.host}`;
+}
+
 route('GET', '/api/auth/google', (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) throw fail(503, 'Google Sign-In is not configured yet');
-  const origin = req.headers.host ? `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}` : APP_URL;
+  if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) return { redirect: '/app?google_err=' + encodeURIComponent('Google Sign-In is not configured yet') };
+  const origin = reqOrigin(req);
   const state = crypto.randomBytes(16).toString('hex');
-  res.setHeader('Set-Cookie', `hj_oauth_state=${state}; HttpOnly; Path=/; SameSite=Lax; Max-Age=600`);
+  const secure = origin.startsWith('https') ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `hj_oauth_state=${state}; HttpOnly; Path=/; SameSite=Lax; Max-Age=600${secure}`);
   const qs = new URLSearchParams({
     client_id: clientId,
     redirect_uri: `${origin}/api/auth/google/callback`,
@@ -254,11 +261,13 @@ route('GET', '/api/auth/google', (req, res) => {
 
 route('GET', '/api/auth/google/callback', async (req, res) => {
   const url = new URL(req.url, APP_URL);
+  const oauthErr = url.searchParams.get('error');
+  if (oauthErr) return { redirect: '/app?google_err=' + encodeURIComponent(`Google Sign-In cancelled (${oauthErr})`) };
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
   const savedState = cookies(req).hj_oauth_state;
-  if (!code || !state || state !== savedState) throw fail(400, 'Invalid Google OAuth state');
-  const origin = req.headers.host ? `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}` : APP_URL;
+  if (!code || !state || state !== savedState) return { redirect: '/app?google_err=' + encodeURIComponent('Google Sign-In session expired — please try again') };
+  const origin = reqOrigin(req);
   const tokRes = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -271,7 +280,7 @@ route('GET', '/api/auth/google/callback', async (req, res) => {
     }),
   });
   const tok = await tokRes.json();
-  if (!tok.access_token) throw fail(401, 'Google authentication failed');
+  if (!tok.access_token) return { redirect: '/app?google_err=' + encodeURIComponent('Google authentication failed — check redirect URI') };
   const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
     headers: { Authorization: `Bearer ${tok.access_token}` },
   });
