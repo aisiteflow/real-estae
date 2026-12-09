@@ -25,7 +25,7 @@ function gauge(score) {
 }
 
 export function jurorCard(j, { currency, interactive, delay = 0 }) {
-  return `<article class="juror ${j.vote}" data-offer="${j.offer || 0}" data-interest="${j.interest}" style="animation-delay:${delay}ms">
+  return `<article class="juror ${j.vote}" data-offer="${j.offer || 0}" data-interest="${j.interest}" data-tour="${j.would_tour ? '1' : '0'}" style="animation-delay:${delay}ms">
     <div class="juror-head">
       <div class="juror-id">
         <div class="av">${esc(j.emoji)}</div>
@@ -52,7 +52,7 @@ export function jurorCard(j, { currency, interactive, delay = 0 }) {
 function jurorTable(jurors, { currency, interactive }) {
   return `<div class="jury-table-wrap"><table class="jury-table">
     <thead><tr><th>Buyer</th><th>Vote</th><th>Match</th><th>Offer</th><th>Top Concern</th><th></th></tr></thead>
-    <tbody>${jurors.map(j => `<tr class="${j.vote}" data-offer="${j.offer || 0}" data-interest="${j.interest}">
+    <tbody>${jurors.map(j => `<tr class="${j.vote}" data-offer="${j.offer || 0}" data-interest="${j.interest}" data-tour="${j.would_tour ? '1' : '0'}">
       <td><div style="display:flex;align-items:center;gap:.6rem"><span>${esc(j.emoji)}</span><div><b>${esc(j.name)}</b><div class="ar" style="font-size:.76rem;color:var(--muted)">${esc(j.archetype)}</div></div></div></td>
       <td><span class="badge bg-${j.vote}">${j.vote}</span></td>
       <td><b style="color:${scoreColor(j.interest)}">${j.interest}%</b></td>
@@ -104,6 +104,7 @@ export function renderVerdict(trial, { interactive = false, showListing = true }
           <button type="button" class="filter-pill" data-jfilter="BUY">BUY (${s.buy})</button>
           <button type="button" class="filter-pill" data-jfilter="MAYBE">MAYBE (${s.maybe})</button>
           <button type="button" class="filter-pill" data-jfilter="PASS">PASS (${s.pass})</button>
+          <button type="button" class="filter-pill" data-jfilter="TOUR">Would Tour (${s.tours})</button>
           <button type="button" class="filter-pill" data-jsort="offer">Highest Offer ↓</button>
           <button type="button" class="filter-pill" data-jsort="interest">Best Match ↓</button>
           <button type="button" class="filter-pill on" data-jview="cards">Cards</button>
@@ -179,8 +180,9 @@ export function animateVerdict(root) {
       root.querySelectorAll('[data-jfilter]').forEach(b => b.classList.remove('on'));
       btn.classList.add('on');
       const f = btn.dataset.jfilter;
-      cards.forEach(c => { c.style.display = (f === 'ALL' || c.classList.contains(f)) ? '' : 'none'; });
-      rows.forEach(r => { r.style.display = (f === 'ALL' || r.classList.contains(f)) ? '' : 'none'; });
+      const match = (el) => f === 'ALL' || (f === 'TOUR' ? el.dataset.tour === '1' : el.classList.contains(f));
+      cards.forEach(c => { c.style.display = match(c) ? '' : 'none'; });
+      rows.forEach(r => { r.style.display = match(r) ? '' : 'none'; });
     };
   });
 

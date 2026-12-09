@@ -85,3 +85,7 @@
 - **Vercel Serverless Persistence**: Added `Cache-Control: no-store` on all `/api/*` responses, refreshed signed `hj_session` cookies on profile/billing updates, persisted trial photos in SQLite (`photos_data`) via `/api/trials-photo/:id/:num`, and added client vault auto-restore (`POST /api/trials/restore`).
 - **Privacy & Profile Polish**: Prevented internal `@user.homejury` emails from leaking in profile or public seller reports; added optional `Public contact email`.
 - **Auth & Courtroom UX**: Added password show/hide (`👁`) toggle, dynamic username labels, 3 global sample presets (`US Home`, `UK Flat`, `Dubai Condo`), `sessionStorage` draft auto-save, live formatted price preview, 1-click `★ Hero` photo reordering, sidebar trial search, and blog search/market filter pills.
+
+## Hourly Iteration 18 (Scheduled Cron — Would Tour Filter + UK & Dubai Long-Form Upgrades)
+- **Jury Filter Upgrade**: Added `Would Tour (X)` quick-filter pill in `public/js/render.js` for both Cards and Table views.
+- **Long-Form SEO Upgrades**: Expanded `rightmove-property-not-selling-price-reduction-guide.html` (UK) and `dubai-real-estate-listing-standing-out-property-finder-bayut.html` (UAE) with light-mode SVG diagrams, `Article` schema, and actionable buyer checklists.
