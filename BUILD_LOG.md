@@ -49,3 +49,7 @@
 ## Hourly Iteration 9 (Schedule Restored + Light-Mode Long-Form Upgrade)
 - **Schedule Restored**: Re-activated 40-hour cron (`0 * * * *`, `task-455`) after server restart.
 - **Blog Upgrade**: Upgraded `zillow-listing-getting-views-no-showings-fix.html` to full 7-point long-form editorial guide with light-mode SVG funnel diagram matching the white luxury theme.
+
+## Hourly Iteration 10 (Scheduled Cron #2 — Save PDF Button + 2 Light-Mode Long-Form Upgrades)
+- **Feature**: Added **⬇ Save PDF** action button directly in `/app` trial header (`public/js/app.js`).
+- **Long-Form SEO Upgrades**: Upgraded `real-estate-listing-photo-order-guide.html` and `home-staging-roi-what-actually-increases-sale-price.html` to deep editorial guides with light-mode SVG diagrams matching the white luxury theme.

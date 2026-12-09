@@ -256,9 +256,10 @@ async function showTrial(id) {
   main.innerHTML = `
     <div class="main-head">
       <div><span class="eyebrow">Trial · ${new Date(t.createdAt.replace(' ', 'T') + 'Z').toLocaleDateString()}</span><h1>${esc(t.address)}</h1><p class="muted">${esc(t.listing.market)} · ${esc(t.listing.propertyType)} · ${money(t.price, t.listing.currency)}</p></div>
-      <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      <div class="no-print" style="display:flex;gap:.5rem;flex-wrap:wrap">
         <button class="btn btn-gold btn-sm" id="shareBtn">🔗 Copy seller report link</button>
         <button class="btn btn-soft btn-sm" id="pitchBtn">✉️ Copy seller email</button>
+        <button class="btn btn-soft btn-sm" id="pdfBtn">⬇ Save PDF</button>
         <a class="btn btn-soft btn-sm" href="/r/${t.shareId}" target="_blank" rel="noopener">Open report ↗</a>
         <button class="btn btn-soft btn-sm" id="rerunBtn" title="Edit the listing and run a new trial">↻ Re-run</button>
         <button class="btn btn-ghost btn-sm" id="delBtn" title="Delete trial">🗑</button>
@@ -266,6 +267,7 @@ async function showTrial(id) {
     </div>
     <div id="verdict">${renderVerdict(t, { interactive: true })}</div>`;
   animateVerdict(main);
+  document.getElementById('pdfBtn').onclick = () => window.open(`/r/${t.shareId}`, '_blank', 'noopener');
   document.getElementById('shareBtn').onclick = () => copy(shareUrl, 'Seller report link copied — send it to your seller!');
   document.getElementById('pitchBtn').onclick = () => {
     const v = t.verdict;
