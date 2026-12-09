@@ -45,3 +45,7 @@
 ## Hourly Iteration 8 (Clean White Luxury Theme + Animations + Long-Form Editorial SEO)
 - **Complete Visual Redesign**: Converted `public/css/styles.css` to a crisp gallery-white luxury theme (`#FAFAF8` / `#FFFFFF` cards, `#0F172A` editorial slate ink, `#D97706` amber-gold, `#059669` emerald) with smooth floating courtroom animation, hover lifts, and high-contrast readability across landing, `/app`, `/blog`, and `/r/:shareId`.
 - **Long-Form SEO Content**: Upgraded flagship guides (`why-homes-sit-on-market-ai-buyer-jury.html`, `how-to-justify-price-reduction-to-seller.html`) to deep 900+ word editorial guides with light-mode SVG diagrams and copy-paste agent scripts.
+
+## Hourly Iteration 9 (Schedule Restored + Light-Mode Long-Form Upgrade)
+- **Schedule Restored**: Re-activated 40-hour cron (`0 * * * *`, `task-455`) after server restart.
+- **Blog Upgrade**: Upgraded `zillow-listing-getting-views-no-showings-fix.html` to full 7-point long-form editorial guide with light-mode SVG funnel diagram matching the white luxury theme.
