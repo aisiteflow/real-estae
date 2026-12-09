@@ -260,9 +260,12 @@ async function showTrial(id) {
   }
   const t = state.current;
   const shareUrl = `${location.origin}/r/${t.shareId}`;
+  const prev = state.trials.find(x => x.id !== t.id && x.address.trim().toLowerCase() === t.address.trim().toLowerCase());
+  const delta = prev ? t.verdict.appeal_score - prev.appeal : 0;
+  const deltaPill = prev ? ` · <span class="chip ${delta >= 0 ? 'good' : 'bad'}">${delta >= 0 ? `+${delta}` : delta} pts vs earlier trial</span>` : '';
   main.innerHTML = `
     <div class="main-head">
-      <div><span class="eyebrow">Trial · ${new Date(t.createdAt.replace(' ', 'T') + 'Z').toLocaleDateString()}</span><h1>${esc(t.address)}</h1><p class="muted">${esc(t.listing.market)} · ${esc(t.listing.propertyType)} · ${money(t.price, t.listing.currency)}</p></div>
+      <div><span class="eyebrow">Trial · ${new Date(t.createdAt.replace(' ', 'T') + 'Z').toLocaleDateString()}</span>${deltaPill}<h1>${esc(t.address)}</h1><p class="muted">${esc(t.listing.market)} · ${esc(t.listing.propertyType)} · ${money(t.price, t.listing.currency)}</p></div>
       <div class="no-print" style="display:flex;gap:.5rem;flex-wrap:wrap">
         <button class="btn btn-gold btn-sm" id="shareBtn">🔗 Copy seller report link</button>
         <button class="btn btn-soft btn-sm" id="pitchBtn">✉️ Copy seller email</button>

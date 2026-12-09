@@ -58,3 +58,7 @@
 - **Auth & Google OAuth Hardening**: Sanitized `x-forwarded-proto` in `server.js`, redirected Google OAuth cancellations/errors cleanly to `/app?google_err=...`, and added **"← Continue without account (Guest)"** escape button in `public/app.html` & `public/js/app.js`.
 - **Mobile View Polish**: Fixed 360px–560px form grid stacking (`grid-column: auto !important`), compact scrollable sidebar trial list, and mobile hero/report alignment in `public/css/styles.css`.
 - **Real Screenshot Walkthrough Guide**: Captured live app screenshots (`public/img/guide/landing.png`, `courtroom.png`, `verdict.png`) and published `/blog/how-homejury-works-complete-walkthrough` explaining how HomeJury works and its honest limitations.
+
+## Hourly Iteration 12 (Blog Light-Mode SVG Consistency + Before/After Score Delta)
+- **Visual Consistency**: Converted all remaining 6 blog SVG diagrams (`win-more-listing-appointments-with-buyer-data`, `zillow-rightmove-first-7-days-launch-checklist`, `real-estate-objection-handling-open-house-feedback`, `how-real-estate-investors-evaluate-overpriced-listings`, `fair-housing-safe-real-estate-listing-copy`, `uk-leasehold-epc-listing-objections-estate-agents`) to match the clean white luxury palette.
+- **New Feature**: Added automatic **Before/After Appeal Score delta** pill in `/app` when an agent re-runs a trial on the same address (`+X pts vs earlier trial`).
