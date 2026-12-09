@@ -21,11 +21,13 @@
         <div class="tabs"><button data-tab="signup" class="on">Create account</button><button data-tab="login">Log in</button></div>
         <div id="googleBox" style="margin-bottom:1rem"></div>
         <form id="authForm" class="row">
-          <div class="field su"><label>Full name</label><input class="input" name="name" autocomplete="name" placeholder="Jane Parker"></div>
-          <div class="field su"><label>Brokerage <span class="dim">(optional — shown on seller reports)</span></label><input class="input" name="brokerage" placeholder="Parker & Co. Realty"></div>
-          <div class="field"><label>Email</label><input class="input" name="email" type="email" autocomplete="email" required placeholder="jane@parkerrealty.com"></div>
-          <div class="field"><label>Password</label><input class="input" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"></div>
-          <button class="btn btn-gold btn-lg" type="submit" id="authBtn">Create free account</button>
+          <div class="row row-2 su">
+            <div class="field"><label>First name</label><input class="input" name="firstName" autocomplete="given-name" placeholder="Jane"></div>
+            <div class="field"><label>Last name</label><input class="input" name="lastName" autocomplete="family-name" placeholder="Parker"></div>
+          </div>
+          <div class="field"><label>Username <span class="dim li-hint">(unique)</span></label><input class="input" name="username" autocomplete="username" required placeholder="jane_parker"></div>
+          <div class="field"><label>Password</label><input class="input" name="password" type="password" autocomplete="new-password" required minlength="6" placeholder="At least 6 characters"></div>
+          <button class="btn btn-gold btn-lg" type="submit" id="authBtn">Save &amp; Create Account</button>
           <button class="btn btn-ghost btn-sm" type="button" id="guestBtn" style="margin-top:.2rem">← Continue without account (Guest)</button>
         </form>
       </div>

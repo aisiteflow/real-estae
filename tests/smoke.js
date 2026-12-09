@@ -89,11 +89,31 @@ try {
     assert.equal(imgRes.status, 200, `Demo photo ${photoPath} should serve 200`);
   }
 
-  console.log('3. Checking guest access & auth (guest -> signup -> me -> logout -> bad login -> good login)...');
+  console.log('3. Checking guest access, username signup/login & email auth...');
   const guest = await req('/api/auth/guest', { method: 'POST' });
   assert.equal(guest.status, 200);
   assert.ok(guest.data.user.email.endsWith('@guest.homejury'));
   assert.ok(extractCookie(guest).startsWith('hj_session='));
+
+  const uname = `agent_${Date.now()}`;
+  const uSignup = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { firstName: 'Ali', lastName: 'Khan', username: uname, password: 'password123' },
+  });
+  assert.equal(uSignup.status, 200);
+  assert.equal(uSignup.data.user.username, uname);
+
+  const dupUser = await req('/api/auth/signup', {
+    method: 'POST',
+    body: { firstName: 'Ali', lastName: 'Khan', username: uname, password: 'password123' },
+  });
+  assert.equal(dupUser.status, 409, 'Duplicate username should be rejected');
+
+  const uLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { username: uname, password: 'password123' },
+  });
+  assert.equal(uLogin.status, 200);
 
   const email = `agent_${Date.now()}@example.com`;
   const signup = await req('/api/auth/signup', {

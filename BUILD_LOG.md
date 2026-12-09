@@ -62,3 +62,7 @@
 ## Hourly Iteration 12 (Blog Light-Mode SVG Consistency + Before/After Score Delta)
 - **Visual Consistency**: Converted all remaining 6 blog SVG diagrams (`win-more-listing-appointments-with-buyer-data`, `zillow-rightmove-first-7-days-launch-checklist`, `real-estate-objection-handling-open-house-feedback`, `how-real-estate-investors-evaluate-overpriced-listings`, `fair-housing-safe-real-estate-listing-copy`, `uk-leasehold-epc-listing-objections-estate-agents`) to match the clean white luxury palette.
 - **New Feature**: Added automatic **Before/After Appeal Score delta** pill in `/app` when an agent re-runs a trial on the same address (`+X pts vs earlier trial`).
+
+## Hourly Iteration 13 (Username+Password Auth + Google Direct Login)
+- **Username Auth**: Updated `POST /api/auth/signup` and `POST /api/auth/login` + `public/app.html` & `public/js/app.js` so users can sign up with `First Name`, `Last Name`, unique `Username`, and `Password` (no email needed), and log in with `Username + Password` OR 1-click **Continue with Google** (while keeping instant guest access intact).
+- **Verified**: Added duplicate-username rejection (`409`) and username login tests to `tests/smoke.js` (`npm test` passing).

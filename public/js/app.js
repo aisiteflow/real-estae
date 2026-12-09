@@ -43,16 +43,16 @@ function showAuth(mode) {
   root.innerHTML = ''; root.appendChild(tpl('tpl-auth'));
   const gBox = document.getElementById('googleBox');
   if (gBox && state.config?.googleAuthEnabled) {
-    gBox.innerHTML = `<a href="/api/auth/google" class="btn btn-soft" style="width:100%">Continue with Google</a><div class="dim center" style="font-size:.78rem;margin-top:.8rem">or use email</div>`;
+    gBox.innerHTML = `<a href="/api/auth/google" class="btn btn-soft" style="width:100%">Continue with Google</a><div class="dim center" style="font-size:.78rem;margin-top:.8rem">or use a username</div>`;
   }
   const form = document.getElementById('authForm');
   const setMode = (m) => {
     mode = m;
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === m));
     document.querySelectorAll('.su').forEach(el => el.style.display = m === 'signup' ? '' : 'none');
-    document.getElementById('authBtn').textContent = m === 'signup' ? 'Create free account' : 'Log in';
-    document.getElementById('authTitle').textContent = m === 'signup' ? 'Summon your first jury' : 'Welcome back, counsellor';
-    document.getElementById('authSub').textContent = m === 'signup' ? '2 free trials every month. No credit card.' : 'Your jury is waiting.';
+    document.getElementById('authBtn').textContent = m === 'signup' ? 'Save & Create Account' : 'Log in';
+    document.getElementById('authTitle').textContent = m === 'signup' ? 'Save your courtroom' : 'Welcome back';
+    document.getElementById('authSub').textContent = m === 'signup' ? 'Pick a unique username & password, or use Google.' : 'Log in with your username and password.';
     form.password.autocomplete = m === 'signup' ? 'new-password' : 'current-password';
   };
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setMode(b.dataset.tab));

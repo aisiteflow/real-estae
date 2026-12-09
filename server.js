@@ -199,23 +199,43 @@ route('GET', '/api/config', () => ({
 route('POST', '/api/auth/signup', async (req, res) => {
   if (limited(`signup:${ip(req)}`, 10, 3600e3)) throw fail(429, 'Too many sign-ups, try again later');
   const b = await json(req, 10e3);
-  const email = String(b.email || '').trim().toLowerCase();
-  const name = String(b.name || '').trim().slice(0, 80);
+  const first = String(b.firstName || '').trim();
+  const last = String(b.lastName || '').trim();
+  const name = (first || last ? `${first} ${last}`.trim() : String(b.name || '').trim()).slice(0, 80);
+  const rawUser = String(b.username || '').trim().toLowerCase();
+  const username = rawUser ? rawUser.replace(/[^a-z0-9_]/g, '') : '';
+  let email = String(b.email || '').trim().toLowerCase();
   const password = String(b.password || '');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(400, 'Enter a valid email');
-  if (!name) throw fail(400, 'Enter your name');
-  if (password.length < 8) throw fail(400, 'Password must be at least 8 characters');
-  if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) throw fail(409, 'An account with this email already exists — log in instead');
-  const r = db.prepare('INSERT INTO users (email, name, brokerage, password_hash) VALUES (?,?,?,?)')
-    .run(email, name, String(b.brokerage || '').trim().slice(0, 120), await hashPassword(password));
+
+  if (!name) throw fail(400, 'Enter your first and last name');
+  if (rawUser) {
+    if (username.length < 3 || username.length > 24 || username !== rawUser) throw fail(400, 'Username must be 3-24 letters, numbers, or _');
+    if (db.prepare('SELECT 1 FROM users WHERE lower(username) = ?').get(username)) throw fail(409, 'That username is already taken — pick another one');
+    if (!email) email = `${username}@user.homejury`;
+  } else {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(400, 'Enter a valid email or username');
+  }
+  if (password.length < 6) throw fail(400, 'Password must be at least 6 characters');
+  if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) throw fail(409, 'An account already exists — log in instead');
+
+  const guest = currentUser(req);
+  const hash = await hashPassword(password);
+  if (guest && guest.email.endsWith('@guest.homejury')) {
+    db.prepare('UPDATE users SET email = ?, username = ?, name = ?, brokerage = ?, password_hash = ? WHERE id = ?')
+      .run(email, username || null, name, String(b.brokerage || '').trim().slice(0, 120), hash, guest.id);
+    return startSession(res, guest.id);
+  }
+  const r = db.prepare('INSERT INTO users (email, username, name, brokerage, password_hash) VALUES (?,?,?,?,?)')
+    .run(email, username || null, name, String(b.brokerage || '').trim().slice(0, 120), hash);
   return startSession(res, Number(r.lastInsertRowid));
 });
 
 route('POST', '/api/auth/login', async (req, res) => {
   if (limited(`login:${ip(req)}`, 20, 900e3)) throw fail(429, 'Too many attempts, wait a few minutes');
   const b = await json(req, 10e3);
-  const u = db.prepare('SELECT * FROM users WHERE email = ?').get(String(b.email || '').trim().toLowerCase());
-  if (!u || !(await checkPassword(String(b.password || ''), u.password_hash))) throw fail(401, 'Wrong email or password');
+  const ident = String(b.username || b.email || b.identifier || '').trim().toLowerCase();
+  const u = db.prepare('SELECT * FROM users WHERE lower(username) = ? OR email = ?').get(ident, ident);
+  if (!u || !(await checkPassword(String(b.password || ''), u.password_hash))) throw fail(401, 'Wrong username or password');
   return startSession(res, u.id);
 });
 
