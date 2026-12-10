@@ -121,15 +121,26 @@ export function renderVerdict(trial, { interactive = false, showListing = true }
       </div>
     </div>
 
-    <div class="card">
-      <div class="panel-title"><h3>🛠 Fix-it ROI</h3><span class="chip good">Fix all for ~${money(totalCostLow, cur)}+ · est. uplift ${money(totalUplift, cur)}</span></div>
+    <div class="card" data-fix-card="1" data-fix-key="hj_fixes_${esc(String(trial.id || trial.shareId || 'demo'))}" data-currency="${esc(cur)}" data-default-summary="Fix all for ~${esc(money(totalCostLow, cur))}+ · est. uplift ${esc(money(totalUplift, cur))}">
+      <div class="panel-title">
+        <h3>🛠 Fix-it ROI</h3>
+        <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+          <span class="chip good" id="fixProgressChip">Fix all for ~${money(totalCostLow, cur)}+ · est. uplift ${money(totalUplift, cur)}</span>
+          <button type="button" class="btn btn-soft btn-sm" data-copy-fixes="1">Copy checklist</button>
+        </div>
+      </div>
       <table class="fix">
         <thead><tr><th>Objection</th><th>Buyers</th><th>Cost to fix</th><th>Est. uplift</th><th>ROI</th></tr></thead>
-        <tbody>${v.objections.map(o => {
+        <tbody>${v.objections.map((o, idx) => {
           const mid = (o.fix_cost_low + o.fix_cost_high) / 2;
           const roi = mid > 0 ? `${(o.value_impact / mid).toFixed(1)}×` : 'Free win';
-          return `<tr>
-            <td><div class="issue">${esc(o.issue)} <span class="badge bg-${o.priority}">${o.priority}</span></div><div class="fixtxt">→ ${esc(o.fix)}</div></td>
+          return `<tr data-fix-row="${idx}">
+            <td>
+              <label style="display:flex;align-items:flex-start;gap:.55rem;cursor:pointer">
+                <input type="checkbox" data-fix-idx="${idx}" data-uplift="${Number(o.value_impact || 0)}" style="accent-color:#059669;width:16px;height:16px;margin-top:.2rem;flex-shrink:0">
+                <div><div class="issue">${esc(o.issue)} <span class="badge bg-${o.priority}">${o.priority}</span></div><div class="fixtxt">→ ${esc(o.fix)}</div></div>
+              </label>
+            </td>
             <td><div class="dots">${Array.from({ length: v.jurors.length }, (_, k) => `<i class="${k < o.jurors_affected ? 'on' : ''}"></i>`).join('')}</div><small class="muted">${o.jurors_affected} of ${v.jurors.length}</small></td>
             <td>${o.fix_cost_high ? `${compact(o.fix_cost_low, cur)}–${compact(o.fix_cost_high, cur)}` : 'Free'}</td>
             <td class="vote-BUY">+${compact(o.value_impact, cur)}</td>
@@ -252,6 +263,63 @@ export function animateVerdict(root) {
       try { await navigator.clipboard.writeText(lines); toast('12-buyer summary copied!'); }
       catch { toast('Could not copy summary', true); }
     };
+  }
+
+  const fixCard = root.querySelector('[data-fix-card]');
+  if (fixCard) {
+    const fixKey = fixCard.dataset.fixKey;
+    const fixCur = fixCard.dataset.currency || 'USD';
+    const defaultSummary = fixCard.dataset.defaultSummary || '';
+    const chip = fixCard.querySelector('#fixProgressChip');
+    const boxes = [...fixCard.querySelectorAll('input[data-fix-idx]')];
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(fixKey) || '[]'); } catch { saved = []; }
+    if (!Array.isArray(saved)) saved = [];
+
+    const syncFixUI = (persist = false) => {
+      const checkedIndices = [];
+      let unlockedUplift = 0;
+      boxes.forEach(cb => {
+        const idx = Number(cb.dataset.fixIdx);
+        const row = cb.closest('tr');
+        const issueEl = row?.querySelector('.issue');
+        if (cb.checked) {
+          checkedIndices.push(idx);
+          unlockedUplift += Number(cb.dataset.uplift || 0);
+        }
+        if (row) row.style.opacity = cb.checked ? '.65' : '';
+        if (issueEl) issueEl.style.textDecoration = cb.checked ? 'line-through' : '';
+      });
+      if (chip) {
+        chip.textContent = checkedIndices.length
+          ? `${checkedIndices.length}/${boxes.length} fixes done · +${money(unlockedUplift, fixCur)} uplift ready`
+          : defaultSummary;
+      }
+      if (persist) {
+        try { localStorage.setItem(fixKey, JSON.stringify(checkedIndices)); } catch {}
+      }
+    };
+
+    boxes.forEach(cb => {
+      cb.checked = saved.includes(Number(cb.dataset.fixIdx));
+      cb.onchange = () => syncFixUI(true);
+    });
+    syncFixUI(false);
+
+    const copyFixesBtn = fixCard.querySelector('[data-copy-fixes]');
+    if (copyFixesBtn) {
+      copyFixesBtn.onclick = async () => {
+        const checklist = boxes.map(cb => {
+          const row = cb.closest('tr');
+          const rawIssue = row?.querySelector('.issue')?.textContent?.trim().replace(/\s+/g, ' ') || '';
+          const fixTxt = row?.querySelector('.fixtxt')?.textContent?.trim() || '';
+          const uplift = row?.querySelector('.vote-BUY')?.textContent?.trim() || '';
+          return `${cb.checked ? '☑' : '☐'} ${rawIssue} ${fixTxt}${uplift ? ` (Est. uplift: ${uplift})` : ''}`;
+        }).join('\n');
+        try { await navigator.clipboard.writeText(checklist); toast('Fix-it checklist copied!'); }
+        catch { toast('Could not copy checklist', true); }
+      };
+    }
   }
 }
 

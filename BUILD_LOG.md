@@ -93,3 +93,7 @@
 ## Hourly Iteration 19 (Scheduled Cron — Jury Filter Accessibility & Empty State + AU & CA Long-Form Upgrades)
 - **Accessibility & UX**: Added `aria-pressed` state synchronization across filter, sort, and view pills plus a clean `#juryEmpty` empty-state card with 1-click **"Show all 12 buyers"** reset button in `public/js/render.js`.
 - **Long-Form SEO Upgrades**: Expanded `australia-private-treaty-vs-auction-buyer-feedback.html` (Australia REA/Domain) and `toronto-vancouver-condo-listing-sitting-on-market.html` (Canada Toronto/Vancouver) into deep white-hat editorial guides with light-mode SVG diagrams, `Article` JSON-LD schema, `/js/nav.js`, and Vercel Analytics.
+
+## Hourly Iteration 20 (Scheduled Cron — Interactive Fix-it ROI Checklist + US & Copywriting SEO Upgrades)
+- **Feature**: Added interactive Fix-it ROI checkboxes with per-trial `localStorage` persistence (`hj_fixes_<id>`), live `#fixProgressChip` uplift tracker, completed row strike/dim state, and 1-click **"Copy checklist"** button in `public/js/render.js`.
+- **Long-Form SEO Upgrades**: Expanded `us-new-construction-vs-resale-buyer-objections.html` (USA resale vs builder incentives) and `best-real-estate-listing-headline-formulas.html` (90-character portal headline formulas) into long-form guides with light-mode SVG diagrams, `Article` JSON-LD schema, `/js/nav.js`, and Vercel Analytics.
